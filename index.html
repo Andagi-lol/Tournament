@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>High Crown of Umbrosia Tournament — Royal Bracket</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Cinzel Decorative, Cinzel & Crimson Text per atmosfera medievale/araldica -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@500;700;800&family=Crimson+Text:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Cinzel Decorative"', 'serif'],
+            heading: ['"Cinzel"', 'serif'],
+            body: ['"Crimson Text"', 'serif'],
+          },
+          colors: {
+            umbrosia: {
+              ink: '#1a120b',
+              burgundy: '#6e141a',
+              royalBlue: '#1d3557',
+              gold: '#c89b3c',
+              goldLight: '#f3d478',
+              goldDark: '#8b6518',
+              parchment: '#f4e7cb',
+              parchmentDark: '#e4cfa3',
+              parchmentDeep: '#d2b47c',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Sfondo velluto scuro con trama medievale e bagliore regale */
+    body {
+      background-color: #130d0a;
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(200, 155, 60, 0.16) 0%, transparent 55%),
+        radial-gradient(circle at 50% 100%, rgba(110, 20, 26, 0.25) 0%, transparent 60%),
+        repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.015) 0px, rgba(255, 255, 255, 0.015) 2px, transparent 2px, transparent 8px);
+      color: #2b1d12;
+      font-family: 'Crimson Text', serif;
+      min-height: 100vh;
+    }
+
+    /* Effetto Pergamena Antica */
+    .parchment-panel {
+      background: linear-gradient(165deg, #f7ecd5 0%, #eedbb6 48%, #e3c894 100%);
+      box-shadow:
+        0 18px 45px rgba(0, 0, 0, 0.75),
+        inset 0 0 40px rgba(139, 101, 24, 0.22),
+        inset 0 0 0 2px #8b6518;
+      position: relative;
+    }
+
+    .parchment-card {
+      background: linear-gradient(180deg, #fbf4e4 0%, #efe0c1 100%);
+      border: 1px solid #9f792c;
+      box-shadow:
+        0 4px 12px rgba(26, 18, 11, 0.25),
+        inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      transition: all 0.2s ease;
+    }
+
+    .parchment-card:hover {
+      border-color: #6e141a;
+      box-shadow:
+        0 6px 18px rgba(110, 20, 26, 0.25),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+
+    /* Cornice araldica dorata */
+    .royal-border {
+      border: 2px solid #c89b3c;
+      box-shadow: 0 0 0 1px #523a0c, inset 0 0 0 1px #f3d478;
+    }
+
+    /* Sigillo in ceralacca */
+    .wax-seal {
+      background: radial-gradient(circle at 35% 35%, #9e1b24 0%, #680d13 70%, #44060a 100%);
+      box-shadow:
+        0 4px 10px rgba(0, 0, 0, 0.5),
+        inset 0 2px 4px rgba(255, 190, 190, 0.35),
+        inset 0 -3px 6px rgba(0, 0, 0, 0.6);
+      border: 2px solid #4a070b;
+    }
+
+    /* Bottone araldico */
+    .btn-heraldic {
+      background: linear-gradient(180deg, #851820 0%, #5c0e14 100%);
+      color: #f8e5b8;
+      border: 1px solid #c89b3c;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 224, 150, 0.3);
+      font-family: 'Cinzel', serif;
+      letter-spacing: 0.05em;
+      transition: all 0.18s ease;
+    }
+
+    .btn-heraldic:hover:not(:disabled) {
+      background: linear-gradient(180deg, #9c1e28 0%, #6e1219 100%);
+      transform: translateY(-1px);
+      box-shadow: 0 5px 14px rgba(200, 155, 60, 0.35);
+    }
+
+    .btn-heraldic:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-gold {
+      background: linear-gradient(180deg, #e0b653 0%, #b38326 100%);
+      color: #1c1208;
+      border: 1px solid #5e420b;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 248, 220, 0.6);
+      font-family: 'Cinzel', serif;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      transition: all 0.18s ease;
+    }
+
+    .btn-gold:hover:not(:disabled) {
+      background: linear-gradient(180deg, #ecc565 0%, #c4912e 100%);
+      transform: translateY(-1px);
+    }
+
+    /* Scudo miniatura per gli emblemi delle casate */
+    .shield-crest {
+      clip-path: polygon(0% 0%, 100% 0%, 100% 68%, 50% 100%, 0% 68%);
+      background: #231912;
+    }
+
+    /* Linee di connessione del tabellone su desktop */
+    .bracket-connector-right {
+      position: relative;
+    }
+
+    /* Animazione morbida di aggiornamento */
+    @keyframes pulseGold {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(200, 155, 60, 0.4); }
+      50% { box-shadow: 0 0 16px 4px rgba(200, 155, 60, 0.55); }
+    }
+
+    .champion-glow {
+      animation: pulseGold 3s infinite;
+    }
+
+    /* Scrollbar personalizzata */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #1a120b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #8b6518;
+      border-radius: 4px;
+    }
+
+    /* Drag & drop admin */
+    [draggable="true"] { -webkit-user-drag: element; }
+    .dragging { opacity: 0.45; }
+    .drop-ok { outline: 2px dashed #6e141a; outline-offset: 2px; background-color: rgba(200,155,60,0.22) !important; }
+  </style>
+</head>
+<body class="antialiased selection:bg-umbrosia-burgundy selection:text-umbrosia-goldLight">
+
+  <!-- Barra Superiore di Stato & Accesso Gran Maestro / Araldo -->
+  <header class="border-b border-umbrosia-gold/40 bg-[#18100c]/95 backdrop-blur-sm sticky top-0 z-40 shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+      <!-- Stato Connessione Tempo Reale -->
+      <div class="flex items-center gap-2">
+        <span id="connection-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+        <span id="connection-label" class="font-heading text-xs text-umbrosia-goldLight tracking-wider uppercase">
+          Initializing Royal Chronicles...
+        </span>
+      </div>
+
+      <!-- Pulsanti Controllo Araldo (Admin) -->
+      <div class="flex items-center gap-2">
+        <span id="admin-badge" class="hidden items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-heading bg-umbrosia-burgundy text-umbrosia-goldLight border border-umbrosia-gold">
+          <svg class="w-3 h-3 text-umbrosia-goldLight" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+          Grand Master Mode
+        </span>
+
+        <button id="btn-open-auth" onclick="openAuthModal()" class="px-3 py-1 rounded-lg text-xs font-heading bg-[#261a13] text-umbrosia-goldLight border border-umbrosia-gold/60 hover:border-umbrosia-gold transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+          <span id="auth-btn-text">Herald Sign In</span>
+        </button>
+
+        <button id="btn-logout" onclick="handleLogout()" class="hidden px-3 py-1 rounded-lg text-xs font-heading bg-stone-800 text-stone-300 border border-stone-600 hover:bg-stone-700 transition">
+          Sign Out
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Intestazione Compatta: Stemma a Sinistra, Titolo e Navigazione a Destra -->
+  <section class="max-w-7xl mx-auto px-4 pt-4 pb-5">
+    <div class="flex flex-col md:flex-row items-center justify-between gap-4 border-b border-umbrosia-gold/25 pb-4">
+      <!-- Sinistra: Logo + Titolo -->
+      <div class="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+        <div class="shrink-0">
+          <img
+            id="royal-emblem-img"
+            src="https://www.landsoflords.com/img/coa/mnz-slcRZ1rc5r4tc79H56Y6izSrskt3A~r7T7S~oUtOzIQKNuuyhAyRwVFPZlSHVZ3UkSyAJ4mMx-SrtHT7cvdGxg7sSv2VPkowcT87FLrR3V3TDJ43-mLIsD29DXJIQAG~XFaoRFtL4LtHhYdIm99gTxyjKEFypGrudZWYvESCSx9yNIWiyGHDadK7r87NJD1z~ucco2bZ4y~iitLNI~rQhQ__.png"
+            alt="Honor Faith Umbrosia — High Crown Coat of Arms"
+            class="w-20 sm:w-24 h-auto rounded-lg drop-shadow-[0_6px_16px_rgba(0,0,0,0.9)]"
+            onerror="this.style.display='none'; document.getElementById('royal-emblem-fallback').classList.remove('hidden');"
+          />
+          <div id="royal-emblem-fallback" class="hidden px-3 py-2 rounded-lg border border-umbrosia-gold/50 bg-[#1a120b] text-umbrosia-goldLight font-heading text-xs tracking-widest uppercase">
+            ♛ Umbrosia
+          </div>
+        </div>
+
+        <div>
+          <h1 class="font-display text-xl sm:text-3xl lg:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-b from-[#fff2c2] via-[#e2b659] to-[#a87822] drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)] tracking-wide leading-tight">
+            High Crown of Umbrosia Tournament
+          </h1>
+          <p class="font-body italic text-sm sm:text-base text-[#d8c49e] mt-0.5">
+            Official feudal lists of Lands of Lords — Noble Houses, Champions, and Jousts
+          </p>
+        </div>
+      </div>
+
+      <!-- Destra: Navigazione Schede -->
+      <div class="flex flex-wrap justify-center md:justify-end gap-2.5 shrink-0">
+        <button id="tab-bracket" onclick="switchTab('bracket')" class="px-4 py-2 rounded-xl font-heading text-xs sm:text-sm transition flex items-center gap-2 btn-gold">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2"/></svg>
+          Tournament Bracket
+        </button>
+
+        <button id="tab-roster" onclick="switchTab('roster')" class="px-4 py-2 rounded-xl font-heading text-xs sm:text-sm transition flex items-center gap-2 bg-[#241811] text-umbrosia-goldLight border border-umbrosia-gold/50 hover:border-umbrosia-gold">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+          Roll of Contenders (<span id="roster-count">8</span>)
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONTENUTO PRINCIPALE -->
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 pb-16">
+
+    <!-- Barra Strumenti Riservata agli Araldi / Gran Maestri -->
+    <div id="admin-toolbar" class="hidden mb-6 parchment-panel rounded-xl p-4 border-2 border-umbrosia-burgundy">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="font-heading text-base sm:text-lg font-bold text-umbrosia-burgundy flex items-center gap-2">
+            <span>Grand Master Seal Active</span>
+          </h2>
+          <p class="text-sm text-umbrosia-ink/80">
+            Type the scores and press <b>Save score</b> (the higher score advances), or click ♛ to declare a victor. You can also <b>drag</b> a contender onto the next joust to advance them, and drag first-round contenders onto each other to swap places.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button onclick="generateBracketFromRoster(false)" class="btn-gold px-4 py-2 rounded-lg text-xs sm:text-sm flex items-center gap-1.5" title="Generate bracket following the Roll order">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            Create Seeded Bracket
+          </button>
+
+          <button onclick="generateBracketFromRoster(true)" class="btn-heraldic px-4 py-2 rounded-lg text-xs sm:text-sm flex items-center gap-1.5" title="Randomly draw First Round matchups">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+            Random Draw
+          </button>
+
+          <button onclick="confirmResetMatches()" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-heading bg-stone-800 text-amber-200 border border-amber-700/60 hover:bg-stone-700 transition">
+            Reset Results
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- SEZIONE 1: TABELLONE DINAMICO DEL TORNEO (QUALSIASI NUMERO DI SFIDANTI) -->
+    <!-- ===================================================================== -->
+    <section id="view-bracket" class="parchment-panel rounded-2xl p-4 sm:p-8 overflow-x-auto">
+      <div id="bracket-scroll-wrapper" class="min-w-[820px]">
+        <!-- Intestazione Dinamica delle Colonne del Tabellone -->
+        <div id="bracket-headers" class="grid gap-6 mb-6 text-center border-b-2 border-umbrosia-goldDark/40 pb-3">
+          <!-- Popolato dinamicamente via JavaScript -->
+        </div>
+
+        <!-- Struttura Grafica Dinamica del Tabellone -->
+        <div id="bracket-grid" class="grid gap-6 items-stretch min-h-[540px]">
+          <!-- Popolato dinamicamente via JavaScript -->
+        </div>
+      </div>
+
+      <p class="mt-4 text-center text-xs text-umbrosia-ink/70 italic">
+        Scroll horizontally across the parchment if the bracket expands to larger realms &rarr;
+      </p>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SEZIONE 2: ALBO DEI CONTENDENTI E CASATE (NUMERO DINAMICO DI PARTECIPANTI) -->
+    <!-- ===================================================================== -->
+    <section id="view-roster" class="hidden parchment-panel rounded-2xl p-5 sm:p-8">
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b-2 border-umbrosia-goldDark/40 pb-4 mb-6">
+        <div>
+          <h2 class="font-display text-xl sm:text-2xl font-bold text-umbrosia-ink">
+            Royal Roll of Contenders &amp; Noble Houses
+          </h2>
+          <p class="text-sm sm:text-base text-umbrosia-ink/80 mt-0.5">
+            Champions sworn to the Tournament (<span id="roster-subtitle-count">8</span> registered). Heralds can add or remove contenders at any time and scale the bracket automatically.
+          </p>
+        </div>
+
+        <div id="roster-admin-actions" class="hidden flex flex-wrap items-center gap-2.5">
+          <button onclick="addContender()" class="btn-heraldic px-4 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            Add Contender
+          </button>
+
+          <button onclick="saveRosterChanges()" class="btn-gold px-5 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+            Save Roll &amp; Update Names
+          </button>
+        </div>
+      </div>
+
+      <!-- Griglia Dinamica dei Partecipanti -->
+      <div id="roster-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Popolato dinamicamente via JavaScript -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODALE ACCESSO ARALDI / GRAN MAESTRO -->
+  <!-- ===================================================================== -->
+  <div id="auth-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="parchment-panel rounded-2xl max-w-md w-full p-6 sm:p-7 relative">
+      <button onclick="closeAuthModal()" class="absolute top-4 right-4 text-umbrosia-ink/60 hover:text-umbrosia-burgundy font-heading text-lg font-bold">
+        ✕
+      </button>
+
+      <div class="text-center mb-5">
+        <div class="wax-seal w-12 h-12 rounded-full mx-auto mb-3 flex items-center justify-center text-umbrosia-goldLight font-display text-xl">
+          ♛
+        </div>
+        <h3 class="font-display text-xl font-bold text-umbrosia-ink">Seal of the Heralds</h3>
+        <p class="text-sm text-umbrosia-ink/80 mt-1">
+          Enter the 6-digit PIN to manage contenders, scores and the bracket.
+        </p>
+      </div>
+
+      <form id="auth-form" onsubmit="handleAdminLogin(event)" class="space-y-4">
+        <div>
+          <label for="admin-pin" class="block font-heading text-xs uppercase tracking-wider text-umbrosia-ink font-bold mb-1">
+            Grand Master PIN
+          </label>
+          <input id="admin-pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" required placeholder="••••••"
+            oninput="this.value=this.value.replace(/\D/g,'')"
+            class="w-full px-3.5 py-3 rounded-lg bg-[#fbf4e4] border border-umbrosia-goldDark text-umbrosia-ink text-center text-2xl tracking-[0.5em] font-heading focus:outline-none focus:ring-2 focus:ring-umbrosia-burgundy" />
+        </div>
+
+        <p id="local-pin-hint" class="hidden text-xs text-umbrosia-ink/70 italic text-center">
+          Local demo mode (Firebase not configured): the PIN is 123456.
+        </p>
+
+        <p id="auth-error-msg" class="hidden text-xs font-bold text-red-800 bg-red-100/80 border border-red-400 rounded-lg px-3 py-2"></p>
+
+        <button type="submit" id="auth-submit-btn" class="w-full btn-heraldic py-3 rounded-xl text-sm font-bold">
+          Affix Seal &amp; Enter
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- NOTIFICA TOAST ARALDICA (SOSTITUISCE QUALSIASI ALERT) -->
+  <!-- ===================================================================== -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- MODALE DI CONFERMA PERSONALIZZATA -->
+  <!-- ===================================================================== -->
+  <div id="confirm-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="parchment-panel rounded-2xl max-w-sm w-full p-6 text-center">
+      <h4 id="confirm-title" class="font-heading text-lg font-bold text-umbrosia-burgundy mb-2">Confirm Decree</h4>
+      <p id="confirm-message" class="text-sm text-umbrosia-ink mb-5"></p>
+      <div class="flex justify-center gap-3">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-lg font-heading text-xs bg-stone-300 text-stone-800 hover:bg-stone-400 transition">
+          Cancel
+        </button>
+        <button id="confirm-yes-btn" class="btn-heraldic px-4 py-2 rounded-lg text-xs">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- LOGICA APPLICATIVA & INTEGRAZIONE FIREBASE REALTIME (FIRESTORE + AUTH) -->
+  <!-- ===================================================================== -->
+  <script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+// =========================================================================
+// CONFIGURAZIONE  (incolla qui i dati del tuo progetto Firebase)
+// =========================================================================
+const CUSTOM_FIREBASE_CONFIG = {
+  apiKey: "",
+  authDomain: "",
+  projectId: "",
+  storageBucket: "",
+  messagingSenderId: "",
+  appId: ""
+};
+
+// Email "tecnica" dell'amministratore: deve coincidere con l'utente creato in
+// Firebase Authentication. La PASSWORD di quell'utente è il PIN a 6 cifre.
+const ADMIN_EMAIL = "admin@torneo-umbrosia.it";
+
+// PIN usato SOLO in modalità locale (finché Firebase non è configurato)
+const LOCAL_DEMO_PIN = "123456";
+
+const ROYAL_EMBLEM_URL = "https://www.landsoflords.com/img/coa/mnz-slcRZ1rc5r4tc79H56Y6izSrskt3A~r7T7S~oUtOzIQKNuuyhAyRwVFPZlSHVZ3UkSyAJ4mMx-SrtHT7cvdGxg7sSv2VPkowcT87FLrR3V3TDJ43-mLIsD29DXJIQAG~XFaoRFtL4LtHhYdIm99gTxyjKEFypGrudZWYvESCSx9yNIWiyGHDadK7r87NJD1z~ucco2bZ4y~iitLNI~rQhQ__.png";
+
+const hasCustomConfig = Boolean(CUSTOM_FIREBASE_CONFIG.apiKey);
+
+const DEFAULT_PARTICIPANTS = [
+  { id: "p1", name: "Lord Valerius of Highrock", house: "House of the Golden Griffin", crestUrl: "" },
+  { id: "p2", name: "Lady Isolde of Shadowvale", house: "House of the Silver Star", crestUrl: "" },
+  { id: "p3", name: "Lord Cassian of Blackmount", house: "House of the Crimson Bull", crestUrl: "" },
+  { id: "p4", name: "Sir Aldric of Royalport", house: "House of the Golden Galley", crestUrl: "" },
+  { id: "p5", name: "Baron Orin of Elderwood", house: "House of the Emerald Cross", crestUrl: "" },
+  { id: "p6", name: "Lady Lyra of Whitestone", house: "House of the White Eagle", crestUrl: "" },
+  { id: "p7", name: "Count Garrick of Ironcoast", house: "House of the Golden Crab", crestUrl: "" },
+  { id: "p8", name: "Sir Cedric of Longtower", house: "House of the Azure Lion", crestUrl: "" }
+];
+
+// ==LOGIC START==
+function newMatch(p1, p2, isBye) {
+  return { p1: p1 || null, p2: p2 || null, winner: isBye ? p1 : null, isBye: !!isBye, s1: null, s2: null };
+}
+
+function createDynamicBracket(participants) {
+  const count = participants.length;
+  if (count < 2) return { rounds: [], champion: count === 1 ? participants[0].id : null, third: null };
+
+  const numRounds = Math.ceil(Math.log2(count));
+  const bracketSize = Math.pow(2, numRounds);
+  const numByes = bracketSize - count;
+  const firstMatches = bracketSize / 2;
+  const slots = new Array(bracketSize).fill(null);
+
+  let idx = 0;
+  for (let m = 0; m < firstMatches && idx < count; m++) slots[m * 2] = participants[idx++].id;
+  const withOpponent = firstMatches - numByes;
+  for (let m = 0; m < withOpponent && idx < count; m++) slots[m * 2 + 1] = participants[idx++].id;
+
+  const rounds = [];
+  const r0 = [];
+  for (let m = 0; m < firstMatches; m++) {
+    const a = slots[m * 2], b = slots[m * 2 + 1];
+    r0.push(newMatch(a, b, Boolean(a && !b)));
+  }
+  rounds.push(r0);
+  for (let r = 1; r < numRounds; r++) {
+    const prev = rounds[r - 1];
+    const cur = [];
+    for (let m = 0; m < prev.length / 2; m++) {
+      cur.push(newMatch(prev[m * 2].winner, prev[m * 2 + 1].winner, false));
+    }
+    rounds.push(cur);
+  }
+  const bracket = { rounds, champion: null, third: null };
+  rebuild(bracket);
+  return bracket;
+}
+
+// Ricalcola tutto il tabellone a partire dai risultati (unica fonte di verità)
+function rebuild(b) {
+  const rounds = b.rounds;
+  if (!rounds || !rounds.length) return;
+
+  rounds[0].forEach(m => {
+    if (!m.p1 && m.p2) { m.p1 = m.p2; m.p2 = null; }
+    m.isBye = Boolean(m.p1 && !m.p2);
+    if (m.isBye) { m.winner = m.p1; m.s1 = null; m.s2 = null; }
+    else if (m.winner && m.winner !== m.p1 && m.winner !== m.p2) { m.winner = null; m.s1 = null; m.s2 = null; }
+  });
+
+  for (let r = 1; r < rounds.length; r++) {
+    rounds[r].forEach((m, i) => {
+      const n1 = rounds[r - 1][i * 2].winner || null;
+      const n2 = rounds[r - 1][i * 2 + 1].winner || null;
+      if (n1 !== m.p1 || n2 !== m.p2) {
+        m.p1 = n1; m.p2 = n2; m.winner = null; m.s1 = null; m.s2 = null;
+      } else if (m.winner && m.winner !== m.p1 && m.winner !== m.p2) {
+        m.winner = null; m.s1 = null; m.s2 = null;
+      }
+    });
+  }
+  b.champion = rounds[rounds.length - 1][0].winner || null;
+  syncThird(b);
+}
+
+// Finale per il 3° posto tra i perdenti delle semifinali
+function syncThird(b) {
+  const rounds = b.rounds;
+  if (rounds.length < 2) { b.third = null; return; }
+  const semis = rounds[rounds.length - 2];
+  const loserOf = m => (!m.isBye && m.p1 && m.p2 && m.winner) ? (m.winner === m.p1 ? m.p2 : m.p1) : null;
+  const real = semis.filter(m => !m.isBye);
+  const prev = b.third || {};
+
+  if (real.length === 2) {
+    const l1 = loserOf(semis[0]), l2 = loserOf(semis[1]);
+    if (prev.auto || prev.p1 !== l1 || prev.p2 !== l2) {
+      b.third = { p1: l1, p2: l2, winner: null, s1: null, s2: null, isBye: false };
+    } else if (prev.winner && prev.winner !== prev.p1 && prev.winner !== prev.p2) {
+      prev.winner = null; prev.s1 = null; prev.s2 = null;
+    }
+  } else if (real.length === 1) {
+    b.third = { auto: true, winner: loserOf(real[0]) };
+  } else {
+    b.third = null;
+  }
+}
+
+function swapRound0(b, a, c) {
+  const r0 = b.rounds[0];
+  const ma = r0[a.m], mc = r0[c.m];
+  const ka = a.slot === 1 ? 'p1' : 'p2';
+  const kc = c.slot === 1 ? 'p1' : 'p2';
+  const tmp = ma[ka]; ma[ka] = mc[kc]; mc[kc] = tmp;
+  [ma, mc].forEach(m => { m.winner = null; m.s1 = null; m.s2 = null; });
+  rebuild(b);
+}
+// ==LOGIC END==
+
+function normalizeTournamentState(raw) {
+  const participants = Array.isArray(raw?.participants) && raw.participants.length > 0
+    ? raw.participants
+    : JSON.parse(JSON.stringify(DEFAULT_PARTICIPANTS));
+  let bracket = null;
+  try {
+    if (typeof raw?.bracketJson === "string") bracket = JSON.parse(raw.bracketJson);
+    else if (raw?.bracket?.rounds) bracket = raw.bracket;
+  } catch (e) { bracket = null; }
+  if (!bracket || !Array.isArray(bracket.rounds)) bracket = createDynamicBracket(participants);
+  return { participants, bracket, updatedAt: raw?.updatedAt || Date.now() };
+}
+
+let tournamentState = normalizeTournamentState({ participants: DEFAULT_PARTICIPANTS });
+let db = null, auth = null, tournamentDocRef = null;
+let isAdmin = false, currentTab = 'bracket', useLocalFallback = false, docExists = false;
+
+// =========================================================================
+// BACKEND FIREBASE
+// =========================================================================
+async function initBackend() {
+  const dot = document.getElementById('connection-dot');
+  const label = document.getElementById('connection-label');
+  try {
+    if (hasCustomConfig) {
+      const app = initializeApp(CUSTOM_FIREBASE_CONFIG);
+      auth = getAuth(app);
+      db = getFirestore(app);
+      tournamentDocRef = doc(db, 'tornei', 'alta_corona_umbrosiana');
+      onAuthStateChanged(auth, (user) => {
+        const ok = !!user && user.email === ADMIN_EMAIL;
+        setAdminState(ok);
+        if (ok && !docExists) persistState();
+      });
+      setupRealtimeListener();
+      dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]";
+      label.textContent = "Live Chronicles Connected";
+    } else {
+      useLocalFallback = true;
+      const saved = localStorage.getItem('umbrosia_tournament_state');
+      if (saved) { try { tournamentState = normalizeTournamentState(JSON.parse(saved)); } catch (e) {} }
+      dot.className = "w-2.5 h-2.5 rounded-full bg-amber-400";
+      label.textContent = "Local Archive (Add Firebase Keys for Live Sync)";
+      document.getElementById('local-pin-hint').classList.remove('hidden');
+      renderAll();
+    }
+  } catch (err) {
+    console.error("Backend init error:", err);
+    useLocalFallback = true;
+    dot.className = "w-2.5 h-2.5 rounded-full bg-red-400";
+    label.textContent = "Offline - Local Archive Mode";
+    renderAll();
+  }
+}
+
+function setupRealtimeListener() {
+  onSnapshot(tournamentDocRef, (snap) => {
+    docExists = snap.exists();
+    if (snap.exists()) {
+      tournamentState = normalizeTournamentState(snap.data());
+    }
+    renderAll();
+  }, (error) => {
+    console.error("Realtime listener error:", error);
+    showToast("Unable to sync live chronicles.", "error");
+  });
+}
+
+async function persistState() {
+  tournamentState.updatedAt = Date.now();
+  renderAll();
+  if (useLocalFallback || !tournamentDocRef) {
+    localStorage.setItem('umbrosia_tournament_state', JSON.stringify({
+      participants: tournamentState.participants,
+      bracketJson: JSON.stringify(tournamentState.bracket),
+      updatedAt: tournamentState.updatedAt
+    }));
+    return;
+  }
+  try {
+    // Firestore non accetta array annidati: il tabellone viene salvato come stringa JSON
+    await setDoc(tournamentDocRef, {
+      participants: tournamentState.participants,
+      bracketJson: JSON.stringify(tournamentState.bracket),
+      updatedAt: tournamentState.updatedAt
+    });
+  } catch (err) {
+    console.error("Error saving to Firestore:", err);
+    showToast("Error saving changes: check Firestore rules / admin login.", "error");
+  }
+}
+
+// =========================================================================
+// SCHEDE & ALBO
+// =========================================================================
+const TAB_ON = "px-4 py-2 rounded-xl font-heading text-xs sm:text-sm transition flex items-center gap-2 btn-gold";
+const TAB_OFF = "px-4 py-2 rounded-xl font-heading text-xs sm:text-sm transition flex items-center gap-2 bg-[#241811] text-umbrosia-goldLight border border-umbrosia-gold/50 hover:border-umbrosia-gold";
+
+window.switchTab = function (tab) {
+  currentTab = tab;
+  const isB = tab === 'bracket';
+  document.getElementById('view-bracket').classList.toggle('hidden', !isB);
+  document.getElementById('view-roster').classList.toggle('hidden', isB);
+  document.getElementById('tab-bracket').className = isB ? TAB_ON : TAB_OFF;
+  document.getElementById('tab-roster').className = isB ? TAB_OFF : TAB_ON;
+};
+
+function syncInputsToMemory() {
+  tournamentState.participants = tournamentState.participants.map((p, i) => {
+    const n = document.getElementById(`input-name-${p.id}`);
+    const h = document.getElementById(`input-house-${p.id}`);
+    const c = document.getElementById(`input-crest-${p.id}`);
+    return {
+      id: p.id,
+      name: n ? (n.value.trim() || `Contender ${i + 1}`) : p.name,
+      house: h ? (h.value.trim() || "Free House") : p.house,
+      crestUrl: c ? c.value.trim() : p.crestUrl
+    };
+  });
+}
+
+window.addContender = async function () {
+  if (!isAdmin) return;
+  syncInputsToMemory();
+  const n = tournamentState.participants.length + 1;
+  tournamentState.participants.push({
+    id: "p_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 5),
+    name: `Contender #${n}`, house: "Noble House of Umbrosia", crestUrl: ""
+  });
+  await persistState();
+  showToast(`Contender #${n} added. Regenerate the bracket to include them.`, "success");
+};
+
+window.removeContender = async function (id) {
+  if (!isAdmin) return;
+  if (tournamentState.participants.length <= 2) { showToast("A tournament requires at least 2 contenders.", "error"); return; }
+  syncInputsToMemory();
+  tournamentState.participants = tournamentState.participants.filter(p => p.id !== id);
+  tournamentState.bracket = createDynamicBracket(tournamentState.participants);
+  await persistState();
+  showToast("Contender removed and bracket regenerated.", "info");
+};
+
+window.saveRosterChanges = async function () {
+  if (!isAdmin) return;
+  syncInputsToMemory();
+  await persistState();
+  showToast("Royal Roll updated across all chronicles!", "success");
+};
+
+window.generateBracketFromRoster = async function (randomize = false) {
+  if (!isAdmin) return;
+  syncInputsToMemory();
+  if (tournamentState.participants.length < 2) { showToast("Add at least 2 contenders first.", "error"); return; }
+  const list = [...tournamentState.participants];
+  if (randomize) {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+  }
+  tournamentState.bracket = createDynamicBracket(list);
+  await persistState();
+  switchTab('bracket');
+  showToast(randomize ? `Random draw completed for ${list.length} contenders!` : `Seeded bracket created for ${list.length} contenders!`, "success");
+};
+
+function openConfirm(title, msg, onYes) {
+  const modal = document.getElementById('confirm-modal');
+  document.getElementById('confirm-title').textContent = title;
+  document.getElementById('confirm-message').textContent = msg;
+  document.getElementById('confirm-yes-btn').onclick = () => { closeConfirmModal(); onYes(); };
+  modal.classList.remove('hidden'); modal.classList.add('flex');
+}
+window.closeConfirmModal = function () {
+  const modal = document.getElementById('confirm-modal');
+  modal.classList.add('hidden'); modal.classList.remove('flex');
+};
+
+window.confirmResetMatches = function () {
+  if (!isAdmin) return;
+  openConfirm("Reset Joust Results", "Clear all scores and results while keeping the current pairings?", async () => {
+    const b = tournamentState.bracket;
+    b.third = null;
+    b.rounds.forEach((round, r) => round.forEach(m => {
+      m.winner = null; m.s1 = null; m.s2 = null;
+      if (r > 0) { m.p1 = null; m.p2 = null; }
+    }));
+    rebuild(b);
+    await persistState();
+    showToast("Tournament results have been cleared.", "info");
+  });
+};
+
+// =========================================================================
+// RISULTATI, PUNTEGGI, AVANZAMENTO
+// =========================================================================
+function getMatch(r, m) {
+  return r === -1 ? tournamentState.bracket.third : tournamentState.bracket.rounds[r]?.[m];
+}
+
+window.advanceWinner = async function (r, m, id) {
+  if (!isAdmin || !id) return;
+  const match = getMatch(r, m);
+  if (!match || match.isBye || match.auto) return;
+  if (!match.p1 || !match.p2) { showToast("Both contenders must reach this joust first.", "error"); return; }
+  if (id !== match.p1 && id !== match.p2) return;
+  match.winner = id;
+  rebuild(tournamentState.bracket);
+  await persistState();
+  announce(id, r);
+};
+
+window.saveScore = async function (r, m) {
+  if (!isAdmin) return;
+  const match = getMatch(r, m);
+  if (!match || !match.p1 || !match.p2) return;
+  const read = (slot) => {
+    const v = document.getElementById(`sc-${r}-${m}-${slot}`)?.value;
+    if (v === undefined || v === '') return null;
+    const n = parseInt(v, 10);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  };
+  match.s1 = read(1);
+  match.s2 = read(2);
+  if (match.s1 !== null && match.s2 !== null) {
+    if (match.s1 === match.s2) {
+      match.winner = null;
+      rebuild(tournamentState.bracket);
+      await persistState();
+      showToast("Scores are tied: a joust needs a victor.", "error");
+      return;
+    }
+    match.winner = match.s1 > match.s2 ? match.p1 : match.p2;
+  }
+  rebuild(tournamentState.bracket);
+  await persistState();
+  if (match.winner) announce(match.winner, r);
+  else showToast("Score saved.", "success");
+};
+
+function announce(id, r) {
+  const p = getParticipantById(id);
+  if (!p) return;
+  const last = tournamentState.bracket.rounds.length - 1;
+  if (r === last) showToast(`${p.name} is proclaimed Champion of the Tournament!`, "success");
+  else if (r === -1) showToast(`${p.name} takes third place!`, "success");
+  else showToast(`${p.name} advances!`, "success");
+}
+
+// =========================================================================
+// DRAG & DROP (solo admin)
+// =========================================================================
+let dragData = null, lastHi = null;
+
+function clearHi() { if (lastHi) { lastHi.classList.remove('drop-ok'); lastHi = null; } }
+
+function resolveDrop(target) {
+  if (!dragData || !target.closest) return null;
+  const b = tournamentState.bracket;
+  const lastR = b.rounds.length - 1;
+
+  const slotEl = target.closest('[data-drop-slot]');
+  if (slotEl && dragData.r === 0) {
+    const t = { m: +slotEl.dataset.m, slot: +slotEl.dataset.slot };
+    if (t.m === dragData.m && t.slot === dragData.slot) return null;
+    const targetEmpty = !(t.slot === 1 ? b.rounds[0][t.m].p1 : b.rounds[0][t.m].p2);
+    if (targetEmpty && b.rounds[0][dragData.m].isBye) return null;
+    return { type: 'swap', el: slotEl, t };
+  }
+
+  const podEl = target.closest('[data-podium]');
+  if (podEl) {
+    if (podEl.dataset.podium === '1' && dragData.r === lastR) return { type: 'win', el: podEl, r: lastR, m: 0 };
+    if (podEl.dataset.podium === '3' && dragData.r === -1) return { type: 'win', el: podEl, r: -1, m: 0 };
+    return null;
+  }
+
+  const matchEl = target.closest('[data-match]');
+  if (matchEl && dragData.r >= 0 && dragData.r < lastR) {
+    const tr = +matchEl.dataset.r, tm = +matchEl.dataset.m;
+    if (tr === dragData.r + 1 && tm === Math.floor(dragData.m / 2)) {
+      return { type: 'win', el: matchEl, r: dragData.r, m: dragData.m };
+    }
+  }
+  return null;
+}
+
+document.addEventListener('dragstart', (e) => {
+  const el = e.target.closest?.('[data-drag-id]');
+  if (!el || !isAdmin) return;
+  dragData = { id: el.dataset.dragId, r: +el.dataset.r, m: +el.dataset.m, slot: +el.dataset.slot };
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', dragData.id);
+  el.classList.add('dragging');
+});
+document.addEventListener('dragend', (e) => {
+  e.target.classList?.remove('dragging');
+  clearHi(); dragData = null;
+});
+document.addEventListener('dragover', (e) => {
+  if (!dragData) return;
+  const res = resolveDrop(e.target);
+  clearHi();
+  if (res) { e.preventDefault(); res.el.classList.add('drop-ok'); lastHi = res.el; }
+});
+document.addEventListener('drop', async (e) => {
+  if (!dragData || !isAdmin) return;
+  const res = resolveDrop(e.target);
+  clearHi();
+  if (!res) return;
+  e.preventDefault();
+  const d = dragData; dragData = null;
+  if (res.type === 'swap') {
+    swapRound0(tournamentState.bracket, { m: d.m, slot: d.slot }, res.t);
+    await persistState();
+    showToast("Contenders repositioned. Affected results were cleared.", "info");
+  } else {
+    await window.advanceWinner(res.r, res.m, d.id);
+  }
+});
+
+// =========================================================================
+// LOGIN ADMIN CON PIN
+// =========================================================================
+window.openAuthModal = function () {
+  const modal = document.getElementById('auth-modal');
+  document.getElementById('auth-error-msg').classList.add('hidden');
+  document.getElementById('admin-pin').value = '';
+  modal.classList.remove('hidden'); modal.classList.add('flex');
+  setTimeout(() => document.getElementById('admin-pin').focus(), 50);
+};
+window.closeAuthModal = function () {
+  const modal = document.getElementById('auth-modal');
+  modal.classList.add('hidden'); modal.classList.remove('flex');
+};
+
+window.handleAdminLogin = async function (event) {
+  event.preventDefault();
+  const pin = document.getElementById('admin-pin').value.trim();
+  const errBox = document.getElementById('auth-error-msg');
+  const btn = document.getElementById('auth-submit-btn');
+  errBox.classList.add('hidden');
+
+  if (!/^\d{6}$/.test(pin)) {
+    errBox.textContent = "The PIN must be exactly 6 digits.";
+    errBox.classList.remove('hidden');
+    return;
+  }
+  btn.disabled = true; btn.textContent = "Verifying Seal...";
+  try {
+    if (auth && !useLocalFallback) {
+      await signInWithEmailAndPassword(auth, ADMIN_EMAIL, pin);
+      closeAuthModal();
+      showToast("Welcome, Grand Master!", "success");
+    } else if (pin === LOCAL_DEMO_PIN) {
+      setAdminState(true);
+      closeAuthModal();
+      showToast("Local Herald mode active (demo).", "success");
+    } else {
+      throw { code: 'auth/invalid-credential' };
+    }
+  } catch (err) {
+    console.error("Login error:", err);
+    errBox.textContent = err.code === 'auth/too-many-requests'
+      ? "Too many attempts. Wait a few minutes and try again."
+      : "Wrong PIN.";
+    errBox.classList.remove('hidden');
+  } finally {
+    btn.disabled = false; btn.textContent = "Affix Seal & Enter";
+  }
+};
+
+window.handleLogout = async function () {
+  try {
+    if (auth && !useLocalFallback) await signOut(auth);
+    setAdminState(false);
+    showToast("Herald session closed.", "info");
+  } catch (err) { console.error(err); }
+};
+
+function setAdminState(active) {
+  isAdmin = active;
+  const badge = document.getElementById('admin-badge');
+  badge.classList.toggle('hidden', !active);
+  badge.classList.toggle('inline-flex', active);
+  document.getElementById('btn-open-auth').classList.toggle('hidden', active);
+  document.getElementById('btn-logout').classList.toggle('hidden', !active);
+  document.getElementById('admin-toolbar').classList.toggle('hidden', !active);
+  document.getElementById('roster-admin-actions').classList.toggle('hidden', !active);
+  renderAll();
+}
+
+// =========================================================================
+// RENDERING
+// =========================================================================
+function getParticipantById(id) {
+  if (!id) return null;
+  return tournamentState.participants.find(p => p.id === id) || null;
+}
+
+function getRoundMetadata(i, total) {
+  const d = total - 1 - i;
+  if (d === 0) return { subtitle: "Supreme Duel", title: "Grand Final" };
+  if (d === 1) return { subtitle: "Penultimate Round", title: "Semifinals" };
+  if (d === 2) return { subtitle: `Round ${i + 1}`, title: "Quarterfinals" };
+  if (d === 3) return { subtitle: `Round ${i + 1}`, title: "Round of 16" };
+  if (d === 4) return { subtitle: `Round ${i + 1}`, title: "Round of 32" };
+  return { subtitle: `Stage ${i + 1}`, title: `Round ${i + 1}` };
+}
+
+function renderSlot(match, slotNo, r, m) {
+  const pid = slotNo === 1 ? match.p1 : match.p2;
+  const p = getParticipantById(pid);
+  const score = slotNo === 1 ? match.s1 : match.s2;
+  const isBye = !!match.isBye;
+  const isWinner = match.winner && pid && match.winner === pid;
+  const isElim = match.winner && pid && match.winner !== pid && !isBye;
+  const dropAttrs = (isAdmin && r === 0) ? `data-drop-slot data-r="0" data-m="${m}" data-slot="${slotNo}"` : '';
+
+  if (!p) {
+    return `
+      <div ${dropAttrs} class="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[#e6d3ab]/60 border border-dashed border-umbrosia-goldDark/40 text-umbrosia-ink/45 italic text-sm">
+        <div class="w-8 h-9 shield-crest bg-stone-400/30 shrink-0"></div>
+        <span>${isBye ? 'Royal Bye (Auto-Advance)' : 'Awaiting Victor...'}</span>
+      </div>`;
+  }
+
+  const bothIn = match.p1 && match.p2;
+  const canPlay = isAdmin && !isBye && bothIn;
+  const canDrag = isAdmin && (r === 0 || (bothIn && !match.auto));
+  const dragAttrs = canDrag ? `draggable="true" data-drag-id="${p.id}" data-r="${r}" data-m="${m}" data-slot="${slotNo}"` : '';
+
+  let right = '';
+  if (canPlay) {
+    right = `
+      <input id="sc-${r}-${m}-${slotNo}" type="number" min="0" step="1" value="${score ?? ''}" placeholder="–"
+        onkeydown="if(event.key==='Enter')saveScore(${r},${m})"
+        class="w-12 px-1 py-0.5 rounded border border-umbrosia-goldDark/70 bg-[#fffaf0] text-center text-sm font-heading text-umbrosia-ink focus:outline-none focus:border-umbrosia-burgundy" />
+      <button onclick="advanceWinner(${r},${m},'${p.id}')" title="Declare victor / advance"
+        class="w-7 h-7 rounded-full text-sm shrink-0 border ${isWinner ? 'bg-umbrosia-burgundy text-umbrosia-goldLight border-umbrosia-gold' : 'bg-[#f3e2b8] text-umbrosia-burgundy border-umbrosia-goldDark/60 hover:bg-umbrosia-burgundy hover:text-umbrosia-goldLight'} transition">♛</button>`;
+  } else {
+    if (score !== null && score !== undefined) right += `<span class="font-heading text-sm font-bold text-umbrosia-ink">${score}</span>`;
+    if (isWinner) right += `<span class="text-umbrosia-burgundy font-display text-sm shrink-0" title="${isBye ? 'Bye' : 'Victor'}">♛</span>`;
+  }
+
+  return `
+    <div ${dropAttrs} class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg transition border
+      ${isWinner ? 'bg-gradient-to-r from-[#f7e3a6] to-[#edd07c] border-umbrosia-burgundy ring-1 ring-umbrosia-burgundy font-bold' : 'bg-[#fbf4e4]/90 border-umbrosia-goldDark/50'}
+      ${isElim ? 'opacity-50 grayscale' : ''}">
+      <div ${dragAttrs} class="flex items-center gap-2.5 min-w-0 flex-1 ${canDrag ? 'cursor-grab select-none' : ''}">
+        ${renderCrest(p, "w-8 h-9")}
+        <div class="min-w-0">
+          <div class="font-heading text-xs sm:text-sm text-umbrosia-ink truncate">${escapeHtml(p.name)}</div>
+          <div class="text-[11px] text-umbrosia-burgundy/85 italic truncate">${escapeHtml(p.house)}</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">${right}</div>
+    </div>`;
+}
+
+function renderMatchCard(match, r, m, label) {
+  const interactive = isAdmin && !match.isBye && match.p1 && match.p2;
+  return `
+    <div data-match data-r="${r}" data-m="${m}" class="parchment-card rounded-xl p-2.5 space-y-1.5 relative">
+      <div class="flex items-center justify-between text-[10px] font-heading uppercase tracking-wider text-umbrosia-goldDark px-1">
+        <span>${label}</span>
+        ${match.isBye ? '<span class="text-umbrosia-burgundy font-bold">Bye</span>'
+          : (interactive ? '<span class="text-umbrosia-burgundy font-bold">Score · ♛ · drag</span>' : '')}
+      </div>
+      ${renderSlot(match, 1, r, m)}
+      ${renderSlot(match, 2, r, m)}
+      ${interactive ? `<div class="flex justify-end pt-0.5"><button onclick="saveScore(${r},${m})" class="btn-heraldic px-3 py-1 rounded-md text-[11px]">Save score</button></div>` : ''}
+    </div>`;
+}
+
+function podiumCard(place, p) {
+  const cfg = {
+    1: { title: "Champion", numeral: "I", empty: "The lists await their supreme victor...",
+         box: p ? 'royal-border champion-glow bg-gradient-to-b from-[#fff7dc] to-[#ebd088]' : 'royal-border',
+         medal: 'wax-seal text-umbrosia-goldLight', crest: "w-16 h-20", name: "text-lg" },
+    2: { title: "Second Place", numeral: "II", empty: "Awaiting the runner-up...",
+         box: p ? 'border-2 border-slate-500 bg-gradient-to-b from-[#f4f4f1] to-[#c9ccd0]' : 'border border-slate-400/60',
+         medal: 'bg-gradient-to-b from-slate-200 to-slate-500 text-slate-900 border border-slate-600', crest: "w-12 h-14", name: "text-base" },
+    3: { title: "Third Place", numeral: "III", empty: "Awaiting the third place...",
+         box: p ? 'border-2 border-amber-800 bg-gradient-to-b from-[#f6e0c4] to-[#cf9a65]' : 'border border-amber-800/50',
+         medal: 'bg-gradient-to-b from-amber-500 to-amber-800 text-amber-50 border border-amber-900', crest: "w-12 h-14", name: "text-base" }
+  }[place];
+  const dropAttr = (isAdmin && (place === 1 || place === 3)) ? `data-podium="${place}"` : '';
+  return `
+    <div ${dropAttr} class="parchment-card rounded-2xl ${place === 1 ? 'p-5' : 'p-3.5'} text-center ${cfg.box}">
+      <div class="${cfg.medal} ${place === 1 ? 'w-11 h-11 text-lg' : 'w-8 h-8 text-sm'} rounded-full mx-auto mb-2 flex items-center justify-center font-display font-bold">${cfg.numeral}</div>
+      <span class="font-heading text-[11px] uppercase tracking-[0.2em] text-umbrosia-burgundy font-bold block mb-2">${cfg.title}</span>
+      ${p ? `
+        <div class="flex justify-center mb-2">${renderCrest(p, cfg.crest)}</div>
+        <h4 class="font-display ${cfg.name} font-black text-umbrosia-ink leading-snug">${escapeHtml(p.name)}</h4>
+        <p class="font-body italic text-sm text-umbrosia-burgundy mt-0.5">${escapeHtml(p.house)}</p>
+      ` : `<p class="font-body italic text-sm text-umbrosia-ink/60 ${place === 1 ? 'py-5' : 'py-2'}">${cfg.empty}</p>`}
+    </div>`;
+}
+
+function renderBracket() {
+  const headersEl = document.getElementById('bracket-headers');
+  const grid = document.getElementById('bracket-grid');
+  const wrapper = document.getElementById('bracket-scroll-wrapper');
+  if (!grid || !headersEl || !wrapper) return;
+
+  const b = tournamentState.bracket;
+  const rounds = b.rounds || [];
+  const totalCols = rounds.length + 1;
+
+  wrapper.style.minWidth = `${Math.max(820, totalCols * 245)}px`;
+  headersEl.style.gridTemplateColumns = `repeat(${totalCols}, minmax(220px, 1fr))`;
+  grid.style.gridTemplateColumns = `repeat(${totalCols}, minmax(220px, 1fr))`;
+  grid.style.minHeight = `${Math.max(460, (rounds[0]?.length || 4) * 145)}px`;
+
+  let headers = rounds.map((_, i) => {
+    const meta = getRoundMetadata(i, rounds.length);
+    return `<div><span class="font-heading text-xs uppercase tracking-widest text-umbrosia-burgundy font-bold block">${meta.subtitle}</span>
+      <h3 class="font-heading text-lg font-extrabold text-umbrosia-ink">${meta.title}</h3></div>`;
+  }).join('');
+  headers += `<div><span class="font-heading text-xs uppercase tracking-widest text-umbrosia-burgundy font-bold block">Eternal Glory</span>
+    <h3 class="font-heading text-lg font-extrabold text-umbrosia-ink">Podium</h3></div>`;
+  headersEl.innerHTML = headers;
+
+  const roundsHtml = rounds.map((matches, rIdx) => {
+    const isFinal = rIdx === rounds.length - 1;
+    let html = matches.map((m, mIdx) => renderMatchCard(m, rIdx, mIdx, isFinal ? 'Royal Finale' : `Joust ${mIdx + 1}`)).join('');
+    if (isFinal && b.third && !b.third.auto) html += renderMatchCard(b.third, -1, 0, 'Third Place Joust');
+    return `<div class="flex flex-col ${isFinal ? 'justify-center gap-8' : 'justify-around gap-4'}">${html}</div>`;
+  }).join('');
+
+  // Podio
+  const finalMatch = rounds.length ? rounds[rounds.length - 1][0] : null;
+  const first = getParticipantById(b.champion);
+  const second = (finalMatch && finalMatch.winner && finalMatch.p1 && finalMatch.p2)
+    ? getParticipantById(finalMatch.winner === finalMatch.p1 ? finalMatch.p2 : finalMatch.p1) : null;
+  const third = b.third ? getParticipantById(b.third.winner) : null;
+
+  const podiumHtml = `
+    <div class="flex flex-col justify-center gap-4">
+      ${podiumCard(1, first)}
+      ${rounds.length ? podiumCard(2, second) : ''}
+      ${rounds.length >= 2 ? podiumCard(3, third) : ''}
+    </div>`;
+
+  grid.innerHTML = roundsHtml + podiumHtml;
+}
+
+function renderCrest(participant, sizeClasses = "w-10 h-12") {
+  const initial = (participant?.name || "?").trim().charAt(0).toUpperCase() || "?";
+  const safeUrl = sanitizeUrl(participant?.crestUrl || "");
+  if (safeUrl) {
+    return `
+      <div class="${sizeClasses} shield-crest shrink-0 flex items-center justify-center overflow-hidden border border-umbrosia-gold/80">
+        <img src="${escapeHtml(safeUrl)}" alt="${escapeHtml(participant.house || participant.name)}" class="w-full h-full object-cover" draggable="false"
+          onerror="this.parentElement.innerHTML='<span class=\\'font-display text-xs font-bold text-umbrosia-goldLight\\'>${escapeHtml(initial)}</span>';" />
+      </div>`;
+  }
+  return `
+    <div class="${sizeClasses} shield-crest shrink-0 flex items-center justify-center border border-umbrosia-gold/70 bg-gradient-to-b from-umbrosia-burgundy to-[#36080c]">
+      <span class="font-display text-xs sm:text-sm font-bold text-umbrosia-goldLight">${escapeHtml(initial)}</span>
+    </div>`;
+}
+
+function sanitizeUrl(url) {
+  const t = (url || "").trim();
+  return /^https?:\/\//i.test(t) ? t : "";
+}
+
+function escapeHtml(str) {
+  if (!str) return "";
+  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+}
+
+function renderRoster() {
+  const grid = document.getElementById('roster-grid');
+  if (!grid) return;
+  const total = tournamentState.participants.length;
+  document.getElementById('roster-count').textContent = total;
+  const sub = document.getElementById('roster-subtitle-count');
+  if (sub) sub.textContent = total;
+
+  grid.innerHTML = tournamentState.participants.map((p, idx) => {
+    if (isAdmin) {
+      return `
+        <div class="parchment-card rounded-xl p-4 flex items-start gap-3.5">
+          <div class="pt-1">${renderCrest(p, "w-12 h-14")}</div>
+          <div class="flex-1 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-heading text-xs font-bold uppercase tracking-wider text-umbrosia-burgundy">Contender #${idx + 1}</span>
+              <button onclick="removeContender('${p.id}')" title="Remove Contender"
+                class="text-xs font-heading text-red-800 hover:text-red-600 px-2 py-0.5 rounded border border-red-800/30 hover:bg-red-100/60 transition">Remove</button>
+            </div>
+            <div>
+              <label class="block text-[11px] font-heading uppercase text-umbrosia-ink/75">Character / Lord Name</label>
+              <input id="input-name-${p.id}" type="text" value="${escapeHtml(p.name)}"
+                class="w-full px-2.5 py-1.5 rounded bg-[#fffaf0] border border-umbrosia-goldDark/70 text-sm font-heading text-umbrosia-ink focus:outline-none focus:border-umbrosia-burgundy" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-heading uppercase text-umbrosia-ink/75">Noble House / Fief</label>
+              <input id="input-house-${p.id}" type="text" value="${escapeHtml(p.house)}"
+                class="w-full px-2.5 py-1.5 rounded bg-[#fffaf0] border border-umbrosia-goldDark/70 text-sm text-umbrosia-ink focus:outline-none focus:border-umbrosia-burgundy" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-heading uppercase text-umbrosia-ink/75">House Crest Image URL (Direct Link)</label>
+              <input id="input-crest-${p.id}" type="url" value="${escapeHtml(p.crestUrl)}" placeholder="https://..."
+                class="w-full px-2.5 py-1.5 rounded bg-[#fffaf0] border border-umbrosia-goldDark/70 text-xs text-umbrosia-ink focus:outline-none focus:border-umbrosia-burgundy" />
+            </div>
+          </div>
+        </div>`;
+    }
+    return `
+      <div class="parchment-card rounded-xl p-4 flex items-center gap-4">
+        ${renderCrest(p, "w-12 h-14")}
+        <div class="min-w-0">
+          <span class="font-heading text-[11px] uppercase tracking-wider text-umbrosia-goldDark font-bold">Contender #${idx + 1}</span>
+          <h4 class="font-heading text-base font-bold text-umbrosia-ink truncate">${escapeHtml(p.name)}</h4>
+          <p class="font-body italic text-sm text-umbrosia-burgundy truncate">${escapeHtml(p.house)}</p>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function renderAll() { renderBracket(); renderRoster(); }
+
+function showToast(message, type = 'info') {
+  const container = document.getElementById('toast-container');
+  if (!container) return;
+  const t = document.createElement('div');
+  const cls = type === 'error' ? 'border-red-700 bg-[#3a1214] text-red-100'
+    : type === 'success' ? 'border-umbrosia-gold bg-[#241811] text-umbrosia-goldLight'
+    : 'border-stone-500 bg-[#1f1916] text-stone-100';
+  t.className = `pointer-events-auto px-4 py-3 rounded-xl border ${cls} shadow-xl font-heading text-xs tracking-wide transition-all duration-300`;
+  t.textContent = message;
+  container.appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 300); }, 3200);
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  if (ROYAL_EMBLEM_URL && ROYAL_EMBLEM_URL.trim() !== "") {
+    document.getElementById('royal-emblem-img').src = ROYAL_EMBLEM_URL.trim();
+  }
+  initBackend();
+});
+
+</script>
+</body>
+</html>
