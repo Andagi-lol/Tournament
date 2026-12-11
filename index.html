@@ -363,11 +363,20 @@
           <span id="log-editing-hint" class="hidden text-xs font-heading uppercase tracking-wider text-umbrosia-burgundy font-bold pb-2">Editing an existing notice</span>
         </div>
         <div>
-          <label for="log-text" class="block text-[11px] font-heading uppercase text-umbrosia-ink/75">Notice</label>
-          <textarea id="log-text" rows="3" maxlength="1000"
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <label for="log-text" class="block text-[11px] font-heading uppercase text-umbrosia-ink/75">Notice</label>
+            <div class="flex gap-1.5">
+              <button type="button" onclick="insertLogTag('url')" title="Insert a link: [URL=address]text[/URL]"
+                class="px-2.5 py-1 rounded border border-umbrosia-goldDark/70 bg-[#f3e2b8] text-umbrosia-burgundy text-[11px] font-heading hover:bg-umbrosia-burgundy hover:text-umbrosia-goldLight transition">Link</button>
+              <button type="button" onclick="insertLogTag('img')" title="Insert an image: [IMG]address[/IMG]"
+                class="px-2.5 py-1 rounded border border-umbrosia-goldDark/70 bg-[#f3e2b8] text-umbrosia-burgundy text-[11px] font-heading hover:bg-umbrosia-burgundy hover:text-umbrosia-goldLight transition">Image</button>
+            </div>
+          </div>
+          <textarea id="log-text" rows="3" maxlength="2000"
             placeholder="e.g. Sir Aldric defeats Lady Isolde 3–1 and advances to the semifinals."
             onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();submitLogEntry();}"
             class="w-full px-2.5 py-2 rounded bg-[#fffaf0] border border-umbrosia-goldDark/70 text-base text-umbrosia-ink focus:outline-none focus:border-umbrosia-burgundy"></textarea>
+          <p class="mt-1 text-[11px] text-umbrosia-ink/65 italic">Links: [URL=https://example.com]text[/URL] &middot; Images: [IMG]https://example.com/pic.png[/IMG] &middot; An image can be a link: [URL=https://example.com][IMG]https://example.com/pic.png[/IMG][/URL]</p>
         </div>
         <div class="flex justify-end gap-2">
           <button id="log-cancel-btn" onclick="cancelLogEdit()"
@@ -1639,6 +1648,41 @@ window.deleteLogEntry = function (id) {
 // Mesi sempre in inglese, indipendentemente dalla lingua del browser
 const LOG_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+// Testo del log: prima si fa l'escape di TUTTO l'HTML, poi si convertono solo i tag
+//   [URL=indirizzo]testo[/URL]   [URL]indirizzo[/URL]   [IMG]indirizzo[/IMG]
+// Sono ammessi solo indirizzi http(s); qualsiasi altro schema (javascript:, data:...) resta testo normale.
+function renderLogText(raw) {
+  let t = escapeHtml(raw);
+  t = t.replace(/\[IMG\](\S+?)\[\/IMG\]/gi, (m, u) => {
+    const url = sanitizeUrl(u);
+    return url
+      ? `<img src="${url}" alt="" loading="lazy" referrerpolicy="no-referrer" class="max-w-full max-h-80 rounded-lg border border-umbrosia-goldDark/60 my-1 inline-block align-top" onerror="this.replaceWith(document.createTextNode('[image unavailable]'))">`
+      : m;
+  });
+  const link = (url, label) =>
+    `<a href="${url}" target="_blank" rel="noopener noreferrer nofollow" class="text-umbrosia-burgundy underline hover:text-umbrosia-goldDark break-all">${label}</a>`;
+  t = t.replace(/\[URL=(?:&quot;|&#039;)?([^\]\s]+?)(?:&quot;|&#039;)?\]([\s\S]*?)\[\/URL\]/gi, (m, u, label) => {
+    const url = sanitizeUrl(u);
+    return url ? link(url, label.trim() || url) : m;
+  });
+  t = t.replace(/\[URL\](\S+?)\[\/URL\]/gi, (m, u) => {
+    const url = sanitizeUrl(u);
+    return url ? link(url, url) : m;
+  });
+  return t;
+}
+
+window.insertLogTag = function (kind) {
+  const ta = document.getElementById('log-text');
+  if (!ta) return;
+  const a = ta.selectionStart, b = ta.selectionEnd;
+  const sel = ta.value.slice(a, b);
+  const ins = kind === 'url' ? `[URL=https://]${sel || 'Link text'}[/URL]` : `[IMG]https://[/IMG]`;
+  ta.setRangeText(ins, a, b, 'end');
+  ta.focus();
+  ta.setSelectionRange(a + 5, a + 13); // evidenzia "https://" da sostituire
+};
+
 function renderLog() {
   const list = document.getElementById('log-list');
   const composer = document.getElementById('log-composer');
@@ -1665,7 +1709,7 @@ function renderLog() {
           <div class="font-heading text-sm text-umbrosia-ink">${escapeHtml(time)}</div>
         </div>
         <div class="flex-1 min-w-0">
-          <p class="font-body text-base text-umbrosia-ink whitespace-pre-wrap break-words">${escapeHtml(e.text)}</p>
+          <p class="font-body text-base text-umbrosia-ink whitespace-pre-wrap break-words">${renderLogText(e.text)}</p>
           ${admin}
         </div>
       </article>`;
