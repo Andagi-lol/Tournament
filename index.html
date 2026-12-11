@@ -1457,6 +1457,9 @@ window.deleteLogEntry = function (id) {
   });
 };
 
+// Mesi sempre in inglese, indipendentemente dalla lingua del browser
+const LOG_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 function renderLog() {
   const list = document.getElementById('log-list');
   const composer = document.getElementById('log-composer');
@@ -1469,8 +1472,8 @@ function renderLog() {
   }
   list.innerHTML = entries.map(e => {
     const d = new Date(e.ts);
-    const date = d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-    const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    const date = `${d.getDate()} ${LOG_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+    const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     const admin = isAdmin ? `
       <div class="flex gap-2 mt-2">
         <button onclick="editLogEntry('${e.id}')" class="text-xs font-heading text-umbrosia-burgundy hover:text-umbrosia-ink px-2 py-0.5 rounded border border-umbrosia-burgundy/30 hover:bg-umbrosia-gold/20 transition">Edit</button>
