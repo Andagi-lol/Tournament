@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>High Crown of Umbrosia Tournament — Royal Bracket</title>
+  <link rel="icon" href="favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="manifest" href="site.webmanifest" />
+  <meta name="theme-color" content="#130d0a" />
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -213,7 +218,7 @@
         <div class="shrink-0">
           <img
             id="royal-emblem-img"
-            src="https://www.landsoflords.com/img/coa/mnz-slcRZ1rc5r4tc79H56Y6izSrskt3A~r7T7S~oUtOzIQKNuuyhAyRwVFPZlSHVZ3UkSyAJ4mMx-SrtHT7cvdGxg7sSv2VPkowcT87FLrR3V3TDJ43-mLIsD29DXJIQAG~XFaoRFtL4LtHhYdIm99gTxyjKEFypGrudZWYvESCSx9yNIWiyGHDadK7r87NJD1z~ucco2bZ4y~iitLNI~rQhQ__.png"
+            src="stemma.png"
             alt="Honor Faith Umbrosia — High Crown Coat of Arms"
             class="w-20 sm:w-24 h-auto rounded-lg drop-shadow-[0_6px_16px_rgba(0,0,0,0.9)]"
             onerror="this.style.display='none'; document.getElementById('royal-emblem-fallback').classList.remove('hidden');"
@@ -414,12 +419,12 @@ import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/f
 // CONFIGURAZIONE  (incolla qui i dati del tuo progetto Firebase)
 // =========================================================================
 const CUSTOM_FIREBASE_CONFIG = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyCR-ax6WQ0FH28bJDy5kK1sxyamta7SfII",
+  authDomain: "tournament-1b440.firebaseapp.com",
+  projectId: "tournament-1b440",
+  storageBucket: "tournament-1b440.firebasestorage.app",
+  messagingSenderId: "1070077389083",
+  appId: "1:1070077389083:web:d0a180b6c3791a1c634bbe"
 };
 
 // Email "tecnica" dell'amministratore: deve coincidere con l'utente creato in
@@ -429,7 +434,7 @@ const ADMIN_EMAIL = "admin@torneo-umbrosia.it";
 // PIN usato SOLO in modalità locale (finché Firebase non è configurato)
 const LOCAL_DEMO_PIN = "123456";
 
-const ROYAL_EMBLEM_URL = "https://www.landsoflords.com/img/coa/mnz-slcRZ1rc5r4tc79H56Y6izSrskt3A~r7T7S~oUtOzIQKNuuyhAyRwVFPZlSHVZ3UkSyAJ4mMx-SrtHT7cvdGxg7sSv2VPkowcT87FLrR3V3TDJ43-mLIsD29DXJIQAG~XFaoRFtL4LtHhYdIm99gTxyjKEFypGrudZWYvESCSx9yNIWiyGHDadK7r87NJD1z~ucco2bZ4y~iitLNI~rQhQ__.png";
+const ROYAL_EMBLEM_URL = "stemma.png";
 
 const hasCustomConfig = Boolean(CUSTOM_FIREBASE_CONFIG.apiKey);
 
