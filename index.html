@@ -264,19 +264,34 @@
             <span>Grand Master Seal Active</span>
           </h2>
           <p class="text-sm text-umbrosia-ink/80">
-            Type the scores and press <b>Save score</b> (the higher score advances), or click ♛ to declare a victor. You can also <b>drag</b> a contender onto the next joust to advance them, and drag first-round contenders onto each other to swap places.
+            Start from an <b>empty bracket</b>, then press <b>Fill in Roll Order</b> or <b>Fill by Random Draw</b> once all contenders are registered. Type the scores and press <b>Save score</b> (the higher score advances), or click ♛ to declare a victor &mdash; <b>click ♛ again to undo</b>. You can also <b>drag</b> a contender onto the next joust to advance them, and drag first-round contenders onto each other to swap places.
           </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
-          <button onclick="generateBracketFromRoster(false)" class="btn-gold px-4 py-2 rounded-lg text-xs sm:text-sm flex items-center gap-1.5" title="Generate bracket following the Roll order">
+          <div class="flex items-center gap-1.5 px-2 py-1 rounded-lg border border-umbrosia-goldDark/60 bg-[#fffaf0]/70">
+            <label for="empty-size" class="font-heading text-[11px] uppercase text-umbrosia-ink/75">Seats</label>
+            <select id="empty-size" class="px-1.5 py-1 rounded bg-[#fffaf0] border border-umbrosia-goldDark/70 text-sm font-heading text-umbrosia-ink focus:outline-none focus:border-umbrosia-burgundy">
+              <option value="4">4</option>
+              <option value="8" selected>8</option>
+              <option value="16">16</option>
+              <option value="32">32</option>
+              <option value="64">64</option>
+            </select>
+            <button onclick="createEmptyBracketFromUI()" title="Create an empty bracket (the Roll of Contenders is kept)"
+              class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-heading bg-stone-800 text-amber-200 border border-amber-700/60 hover:bg-stone-700 transition">
+              Empty Bracket
+            </button>
+          </div>
+
+          <button onclick="generateBracketFromRoster(false)" class="btn-gold px-4 py-2 rounded-lg text-xs sm:text-sm flex items-center gap-1.5" title="Fill the bracket with all registered contenders, in Roll order">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-            Create Seeded Bracket
+            Fill in Roll Order
           </button>
 
-          <button onclick="generateBracketFromRoster(true)" class="btn-heraldic px-4 py-2 rounded-lg text-xs sm:text-sm flex items-center gap-1.5" title="Randomly draw First Round matchups">
+          <button onclick="generateBracketFromRoster(true)" class="btn-heraldic px-4 py-2 rounded-lg text-xs sm:text-sm flex items-center gap-1.5" title="Fill the bracket with all registered contenders, drawn at random">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
-            Random Draw
+            Fill by Random Draw
           </button>
 
           <button onclick="confirmResetMatches()" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-heading bg-stone-800 text-amber-200 border border-amber-700/60 hover:bg-stone-700 transition">
@@ -317,7 +332,7 @@
             Royal Roll of Contenders &amp; Noble Houses
           </h2>
           <p class="text-sm sm:text-base text-umbrosia-ink/80 mt-0.5">
-            Champions sworn to the Tournament (<span id="roster-subtitle-count">…</span> registered). Heralds can add or remove contenders at any time and scale the bracket automatically.
+            Champions sworn to the Tournament (<span id="roster-subtitle-count">…</span> registered). Heralds can add or remove contenders at any time. Once registrations are closed, the bracket is filled from this roll.
           </p>
         </div>
 
@@ -438,16 +453,7 @@ const ROYAL_EMBLEM_URL = "stemma.png";
 
 const hasCustomConfig = Boolean(CUSTOM_FIREBASE_CONFIG.apiKey);
 
-const DEFAULT_PARTICIPANTS = [
-  { id: "p1", name: "Lord Valerius of Highrock", house: "House of the Golden Griffin", crestUrl: "" },
-  { id: "p2", name: "Lady Isolde of Shadowvale", house: "House of the Silver Star", crestUrl: "" },
-  { id: "p3", name: "Lord Cassian of Blackmount", house: "House of the Crimson Bull", crestUrl: "" },
-  { id: "p4", name: "Sir Aldric of Royalport", house: "House of the Golden Galley", crestUrl: "" },
-  { id: "p5", name: "Baron Orin of Elderwood", house: "House of the Emerald Cross", crestUrl: "" },
-  { id: "p6", name: "Lady Lyra of Whitestone", house: "House of the White Eagle", crestUrl: "" },
-  { id: "p7", name: "Count Garrick of Ironcoast", house: "House of the Golden Crab", crestUrl: "" },
-  { id: "p8", name: "Sir Cedric of Longtower", house: "House of the Azure Lion", crestUrl: "" }
-];
+const DEFAULT_PARTICIPANTS = []; // nessun concorrente demo: l'albo parte vuoto
 
 // ==LOGIC START==
 function newMatch(p1, p2, isBye) {
@@ -483,6 +489,20 @@ function createDynamicBracket(participants) {
       cur.push(newMatch(prev[m * 2].winner, prev[m * 2 + 1].winner, false));
     }
     rounds.push(cur);
+  }
+  const bracket = { rounds, champion: null, third: null };
+  rebuild(bracket);
+  return bracket;
+}
+
+// Tabellone vuoto: solo la struttura (size = numero di posti, arrotondato a potenza di 2)
+function createEmptyBracket(size) {
+  const n = Math.max(2, Math.pow(2, Math.ceil(Math.log2(size || 8))));
+  const numRounds = Math.log2(n);
+  const rounds = [];
+  for (let r = 0; r < numRounds; r++) {
+    const count = n / Math.pow(2, r + 1);
+    rounds.push(Array.from({ length: count }, () => newMatch(null, null, false)));
   }
   const bracket = { rounds, champion: null, third: null };
   rebuild(bracket);
@@ -548,10 +568,25 @@ function swapRound0(b, a, c) {
   [ma, mc].forEach(m => { m.winner = null; m.s1 = null; m.s2 = null; });
   rebuild(b);
 }
+function matchPlayed(x) {
+  return !!x && !x.auto && !!(x.winner || x.s1 != null || x.s2 != null);
+}
+
+// true se annullare/cambiare il vincitore di (r, m) cancellerebbe risultati dei turni successivi
+function hasDownstreamResults(b, r, m) {
+  const lastR = b.rounds.length - 1;
+  if (r < 0 || r >= lastR) return false;
+  if (matchPlayed(b.rounds[r + 1][m >> 1])) return true;
+  return r === lastR - 1 && matchPlayed(b.third);
+}
+
+function bracketHasProgress(b) {
+  return (b.rounds || []).some(rd => rd.some(m => !m.isBye && matchPlayed(m))) || matchPlayed(b.third);
+}
 // ==LOGIC END==
 
 function normalizeTournamentState(raw) {
-  const participants = Array.isArray(raw?.participants) && raw.participants.length > 0
+  const participants = Array.isArray(raw?.participants)
     ? raw.participants
     : JSON.parse(JSON.stringify(DEFAULT_PARTICIPANTS));
   let bracket = null;
@@ -559,7 +594,7 @@ function normalizeTournamentState(raw) {
     if (typeof raw?.bracketJson === "string") bracket = JSON.parse(raw.bracketJson);
     else if (raw?.bracket?.rounds) bracket = raw.bracket;
   } catch (e) { bracket = null; }
-  if (!bracket || !Array.isArray(bracket.rounds)) bracket = createDynamicBracket(participants);
+  if (!bracket || !Array.isArray(bracket.rounds) || !bracket.rounds.length) bracket = createEmptyBracket(8);
   return { participants, bracket, updatedAt: raw?.updatedAt || Date.now() };
 }
 
@@ -718,17 +753,30 @@ window.addContender = async function () {
     name: `Contender #${n}`, house: "Noble House of Umbrosia", crestUrl: ""
   });
   await persistState();
-  showToast(`Contender #${n} added. Regenerate the bracket to include them.`, "success");
+  showToast(`Contender #${n} added. Fill the bracket when all registrations are in.`, "success");
 };
 
 window.removeContender = async function (id) {
   if (!isAdmin) return;
-  if (tournamentState.participants.length <= 2) { showToast("A tournament requires at least 2 contenders.", "error"); return; }
   syncInputsToMemory();
-  tournamentState.participants = tournamentState.participants.filter(p => p.id !== id);
-  tournamentState.bracket = createDynamicBracket(tournamentState.participants);
-  await persistState();
-  showToast("Contender removed and bracket regenerated.", "info");
+  const b = tournamentState.bracket;
+  const seated = (b.rounds[0] || []).some(m => m.p1 === id || m.p2 === id);
+  const run = async () => {
+    tournamentState.participants = tournamentState.participants.filter(p => p.id !== id);
+    const bb = tournamentState.bracket;
+    (bb.rounds[0] || []).forEach(m => {
+      if (m.p1 === id) m.p1 = null;
+      if (m.p2 === id) m.p2 = null;
+    });
+    rebuild(bb);
+    await persistState();
+    showToast(seated ? "Contender removed: their seat is now empty." : "Contender removed.", "info");
+  };
+  if (seated && bracketHasProgress(b)) {
+    openConfirm("Remove Contender", "This contender is already in the bracket. Their seat will be emptied and the results that depended on them will be cleared. Continue?", run);
+  } else {
+    await run();
+  }
 };
 
 window.saveRosterChanges = async function () {
@@ -742,17 +790,40 @@ window.generateBracketFromRoster = async function (randomize = false) {
   if (!isAdmin) return;
   syncInputsToMemory();
   if (tournamentState.participants.length < 2) { showToast("Add at least 2 contenders first.", "error"); return; }
-  const list = [...tournamentState.participants];
-  if (randomize) {
-    for (let i = list.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [list[i], list[j]] = [list[j], list[i]];
+  const run = async () => {
+    const list = [...tournamentState.participants];
+    if (randomize) {
+      for (let i = list.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [list[i], list[j]] = [list[j], list[i]];
+      }
     }
+    tournamentState.bracket = createDynamicBracket(list);
+    await persistState();
+    switchTab('bracket');
+    showToast(randomize ? `Random draw completed for ${list.length} contenders!` : `Bracket filled with ${list.length} contenders!`, "success");
+  };
+  if (bracketHasProgress(tournamentState.bracket)) {
+    openConfirm("Redraw the Bracket", "Results have already been recorded. Filling the bracket again will clear them. Continue?", run);
+  } else {
+    await run();
   }
-  tournamentState.bracket = createDynamicBracket(list);
-  await persistState();
-  switchTab('bracket');
-  showToast(randomize ? `Random draw completed for ${list.length} contenders!` : `Seeded bracket created for ${list.length} contenders!`, "success");
+};
+
+window.createEmptyBracketFromUI = function () {
+  if (!isAdmin) return;
+  const size = parseInt(document.getElementById('empty-size')?.value, 10) || 8;
+  const run = async () => {
+    tournamentState.bracket = createEmptyBracket(size);
+    await persistState();
+    switchTab('bracket');
+    showToast(`Empty bracket with ${size} seats created. Fill it once all contenders are registered.`, "success");
+  };
+  if (bracketHasProgress(tournamentState.bracket)) {
+    openConfirm("Empty the Bracket", "This clears all pairings and results. The Roll of Contenders is kept. Continue?", run);
+  } else {
+    run();
+  }
 };
 
 function openConfirm(title, msg, onYes) {
@@ -789,16 +860,31 @@ function getMatch(r, m) {
   return r === -1 ? tournamentState.bracket.third : tournamentState.bracket.rounds[r]?.[m];
 }
 
-window.advanceWinner = async function (r, m, id) {
+window.advanceWinner = async function (r, m, id, fromDrag = false) {
   if (!isAdmin || !id) return;
   const match = getMatch(r, m);
   if (!match || match.isBye || match.auto) return;
   if (!match.p1 || !match.p2) { showToast("Both contenders must reach this joust first.", "error"); return; }
   if (id !== match.p1 && id !== match.p2) return;
-  match.winner = id;
-  rebuild(tournamentState.bracket);
-  await persistState();
-  announce(id, r);
+  // Cliccare di nuovo sulla corona del vincitore annulla il risultato
+  const undo = match.winner === id;
+  if (undo && fromDrag) return; // trascinare di nuovo il vincitore non cambia nulla
+  const apply = async () => {
+    const mt = getMatch(r, m);
+    if (!mt) return;
+    if (undo) { mt.winner = null; mt.s1 = null; mt.s2 = null; }
+    else mt.winner = id;
+    rebuild(tournamentState.bracket);
+    await persistState();
+    if (undo) showToast("Result undone: the joust is open again.", "info");
+    else announce(id, r);
+  };
+  if (hasDownstreamResults(tournamentState.bracket, r, m)) {
+    openConfirm(undo ? "Undo Result" : "Change Victor",
+      "Later jousts that depend on this result will be cleared as well. Continue?", apply);
+  } else {
+    await apply();
+  }
 };
 
 window.saveScore = async function (r, m) {
@@ -906,7 +992,7 @@ document.addEventListener('drop', async (e) => {
     await persistState();
     showToast("Contenders repositioned. Affected results were cleared.", "info");
   } else {
-    await window.advanceWinner(res.r, res.m, d.id);
+    await window.advanceWinner(res.r, res.m, d.id, true);
   }
 });
 
@@ -1030,7 +1116,7 @@ function renderSlot(match, slotNo, r, m) {
     return `
       <div ${dropAttrs} class="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[#e6d3ab]/60 border border-dashed border-umbrosia-goldDark/40 text-umbrosia-ink/45 italic text-sm">
         <div class="w-8 h-9 shield-crest bg-stone-400/30 shrink-0"></div>
-        <span>${isBye ? 'Royal Bye (Auto-Advance)' : 'Awaiting Victor...'}</span>
+        <span>${isBye ? 'Royal Bye (Auto-Advance)' : (r === 0 ? 'Empty seat' : 'Awaiting Victor...')}</span>
       </div>`;
   }
 
@@ -1045,7 +1131,7 @@ function renderSlot(match, slotNo, r, m) {
       <input id="sc-${r}-${m}-${slotNo}" type="number" min="0" step="1" value="${score ?? ''}" placeholder="–"
         onkeydown="if(event.key==='Enter')saveScore(${r},${m})"
         class="w-12 px-1 py-0.5 rounded border border-umbrosia-goldDark/70 bg-[#fffaf0] text-center text-sm font-heading text-umbrosia-ink focus:outline-none focus:border-umbrosia-burgundy" />
-      <button onclick="advanceWinner(${r},${m},'${p.id}')" title="Declare victor / advance"
+      <button onclick="advanceWinner(${r},${m},'${p.id}')" title="${isWinner ? 'Click again to undo this victory' : 'Declare victor / advance'}"
         class="w-7 h-7 rounded-full text-sm shrink-0 border ${isWinner ? 'bg-umbrosia-burgundy text-umbrosia-goldLight border-umbrosia-gold' : 'bg-[#f3e2b8] text-umbrosia-burgundy border-umbrosia-goldDark/60 hover:bg-umbrosia-burgundy hover:text-umbrosia-goldLight'} transition">♛</button>`;
   } else {
     if (score !== null && score !== undefined) right += `<span class="font-heading text-sm font-bold text-umbrosia-ink">${score}</span>`;
@@ -1188,6 +1274,12 @@ function renderRoster() {
   document.getElementById('roster-count').textContent = total;
   const sub = document.getElementById('roster-subtitle-count');
   if (sub) sub.textContent = total;
+
+  if (!total) {
+    grid.innerHTML = '<p class="col-span-full text-center font-body italic text-umbrosia-ink/70 py-8">The Roll is empty. ' +
+      (isAdmin ? 'Use Add Contender to register the first champion.' : 'No contenders have been registered yet.') + '</p>';
+    return;
+  }
 
   grid.innerHTML = tournamentState.participants.map((p, idx) => {
     if (isAdmin) {
