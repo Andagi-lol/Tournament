@@ -412,7 +412,7 @@
   <!-- ===================================================================== -->
   <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, inMemoryPersistence, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
 // =========================================================================
@@ -576,7 +576,7 @@ async function initBackend() {
   try {
     if (hasCustomConfig) {
       const app = initializeApp(CUSTOM_FIREBASE_CONFIG);
-      auth = getAuth(app);
+      auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, inMemoryPersistence] });
       db = getFirestore(app);
       tournamentDocRef = doc(db, 'tornei', 'alta_corona_umbrosiana');
       onAuthStateChanged(auth, (user) => {
@@ -614,14 +614,19 @@ function setupRealtimeListener() {
     renderAll();
   }, (error) => {
     console.error("Realtime listener error:", error);
-    showToast("Unable to sync live chronicles.", "error");
+    document.getElementById('connection-dot').className = "w-2.5 h-2.5 rounded-full bg-red-500";
+    document.getElementById('connection-label').textContent = `Sync error (${error.code || 'unknown'})`;
+    showToast(`Unable to sync live chronicles (${error.code || 'unknown'}).`, "error");
   });
 }
 
+let lastSaveOk = true;
+
 async function persistState() {
   tournamentState.updatedAt = Date.now();
-  renderAll();
+  lastSaveOk = true;
   if (useLocalFallback || !tournamentDocRef) {
+    renderAll();
     localStorage.setItem('umbrosia_tournament_state', JSON.stringify({
       participants: tournamentState.participants,
       bracketJson: JSON.stringify(tournamentState.bracket),
@@ -630,6 +635,7 @@ async function persistState() {
     return;
   }
   try {
+    // Il render avviene dallo snapshot: se il server rifiuta la scrittura, la schermata torna com'era
     // Firestore non accetta array annidati: il tabellone viene salvato come stringa JSON
     await setDoc(tournamentDocRef, {
       participants: tournamentState.participants,
@@ -638,7 +644,9 @@ async function persistState() {
     });
   } catch (err) {
     console.error("Error saving to Firestore:", err);
-    showToast("Error saving changes: check Firestore rules / admin login.", "error");
+    lastSaveOk = false;
+    renderAll();
+    showToast(`NOT SAVED (${err.code || 'error'}): ${err.code === 'permission-denied' ? 'Firestore rules refused the write. Check rules and admin email.' : 'check connection and admin login.'}`, "error");
   }
 }
 
@@ -914,14 +922,32 @@ window.handleAdminLogin = async function (event) {
     }
   } catch (err) {
     console.error("Login error:", err);
-    errBox.textContent = err.code === 'auth/too-many-requests'
-      ? "Too many attempts. Wait a few minutes and try again."
-      : "Wrong PIN.";
+    errBox.textContent = authErrorMessage(err);
     errBox.classList.remove('hidden');
   } finally {
     btn.disabled = false; btn.textContent = "Affix Seal & Enter";
   }
 };
+
+function authErrorMessage(err) {
+  switch (err && err.code) {
+    case 'auth/invalid-credential':
+    case 'auth/invalid-login-credentials':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return "Wrong PIN.";
+    case 'auth/too-many-requests':
+      return "Too many attempts. Wait a few minutes and try again.";
+    case 'auth/network-request-failed':
+      return "Network error: check the connection (or disable VPN / content blockers) and retry.";
+    case 'auth/unauthorized-domain':
+      return "This website address is not in Firebase 'Authorized domains'.";
+    case 'auth/operation-not-allowed':
+      return "Email/Password sign-in is not enabled in Firebase.";
+    default:
+      return `Login failed (${(err && err.code) || 'unknown error'}).`;
+  }
+}
 
 window.handleLogout = async function () {
   try {
@@ -1179,6 +1205,7 @@ function renderAll() { renderBracket(); renderRoster(); }
 function showToast(message, type = 'info') {
   const container = document.getElementById('toast-container');
   if (!container) return;
+  if (type !== 'error' && !lastSaveOk) return;
   const t = document.createElement('div');
   const cls = type === 'error' ? 'border-red-700 bg-[#3a1214] text-red-100'
     : type === 'success' ? 'border-umbrosia-gold bg-[#241811] text-umbrosia-goldLight'
@@ -1186,7 +1213,7 @@ function showToast(message, type = 'info') {
   t.className = `pointer-events-auto px-4 py-3 rounded-xl border ${cls} shadow-xl font-heading text-xs tracking-wide transition-all duration-300`;
   t.textContent = message;
   container.appendChild(t);
-  setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 300); }, 3200);
+  setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 300); }, type === 'error' ? 8000 : 3200);
 }
 
 window.addEventListener('DOMContentLoaded', () => {
