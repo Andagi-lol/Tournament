@@ -323,6 +323,44 @@
     </section>
 
     <!-- ===================================================================== -->
+    <!-- LOG DEGLI ARALDI: AVVISI E COMUNICAZIONI (sotto il tabellone)         -->
+    <!-- ===================================================================== -->
+    <section id="view-log" class="parchment-panel rounded-2xl p-5 sm:p-8 mt-6">
+      <div class="border-b-2 border-umbrosia-goldDark/40 pb-4 mb-5">
+        <h2 class="font-display text-xl sm:text-2xl font-bold text-umbrosia-ink">Heralds' Log</h2>
+        <p class="text-sm sm:text-base text-umbrosia-ink/80 mt-0.5">
+          Proclamations and results from the lists, newest first.
+        </p>
+      </div>
+
+      <!-- Compositore (solo admin). Resta fuori dalla lista: gli aggiornamenti live non cancellano ciò che si sta scrivendo -->
+      <div id="log-composer" class="hidden mb-6 parchment-card rounded-xl p-4 space-y-3">
+        <div class="flex flex-wrap items-end gap-3">
+          <div>
+            <label for="log-datetime" class="block text-[11px] font-heading uppercase text-umbrosia-ink/75">Date &amp; Time</label>
+            <input id="log-datetime" type="datetime-local" oninput="markLogDateManual()"
+              class="px-2.5 py-1.5 rounded bg-[#fffaf0] border border-umbrosia-goldDark/70 text-sm font-heading text-umbrosia-ink focus:outline-none focus:border-umbrosia-burgundy" />
+          </div>
+          <span id="log-editing-hint" class="hidden text-xs font-heading uppercase tracking-wider text-umbrosia-burgundy font-bold pb-2">Editing an existing notice</span>
+        </div>
+        <div>
+          <label for="log-text" class="block text-[11px] font-heading uppercase text-umbrosia-ink/75">Notice</label>
+          <textarea id="log-text" rows="3" maxlength="1000"
+            placeholder="e.g. Sir Aldric defeats Lady Isolde 3–1 and advances to the semifinals."
+            onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();submitLogEntry();}"
+            class="w-full px-2.5 py-2 rounded bg-[#fffaf0] border border-umbrosia-goldDark/70 text-base text-umbrosia-ink focus:outline-none focus:border-umbrosia-burgundy"></textarea>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button id="log-cancel-btn" onclick="cancelLogEdit()"
+            class="hidden px-4 py-2 rounded-lg font-heading text-xs bg-stone-300 text-stone-800 hover:bg-stone-400 transition">Cancel</button>
+          <button id="log-submit-btn" onclick="submitLogEntry()" class="btn-gold px-5 py-2 rounded-lg text-xs sm:text-sm">Publish Notice</button>
+        </div>
+      </div>
+
+      <div id="log-list" class="space-y-3"></div>
+    </section>
+
+    <!-- ===================================================================== -->
     <!-- SEZIONE 2: ALBO DEI CONTENDENTI E CASATE (NUMERO DINAMICO DI PARTECIPANTI) -->
     <!-- ===================================================================== -->
     <section id="view-roster" class="hidden parchment-panel rounded-2xl p-5 sm:p-8">
@@ -595,7 +633,10 @@ function normalizeTournamentState(raw) {
     else if (raw?.bracket?.rounds) bracket = raw.bracket;
   } catch (e) { bracket = null; }
   if (!bracket || !Array.isArray(bracket.rounds) || !bracket.rounds.length) bracket = createEmptyBracket(8);
-  return { participants, bracket, updatedAt: raw?.updatedAt || Date.now() };
+  const log = Array.isArray(raw?.log)
+    ? raw.log.filter(e => e && typeof e.id === 'string' && /^[\w-]+$/.test(e.id) && Number.isFinite(e.ts) && typeof e.text === 'string')
+    : [];
+  return { participants, bracket, log, updatedAt: raw?.updatedAt || Date.now() };
 }
 
 let tournamentState = normalizeTournamentState({ participants: DEFAULT_PARTICIPANTS });
@@ -692,6 +733,7 @@ async function persistState() {
     localStorage.setItem('umbrosia_tournament_state', JSON.stringify({
       participants: tournamentState.participants,
       bracketJson: JSON.stringify(tournamentState.bracket),
+      log: tournamentState.log || [],
       updatedAt: tournamentState.updatedAt
     }));
     return;
@@ -703,6 +745,7 @@ async function persistState() {
       setDoc(tournamentDocRef, {
         participants: tournamentState.participants,
         bracketJson: JSON.stringify(tournamentState.bracket),
+        log: tournamentState.log || [],
         updatedAt: tournamentState.updatedAt
       }),
       new Promise((_, reject) => setTimeout(() => reject({ code: 'timeout' }), 8000))
@@ -726,6 +769,7 @@ window.switchTab = function (tab) {
   const isB = tab === 'bracket';
   document.getElementById('view-bracket').classList.toggle('hidden', !isB);
   document.getElementById('view-roster').classList.toggle('hidden', isB);
+  document.getElementById('view-log').classList.toggle('hidden', !isB);
   document.getElementById('tab-bracket').className = isB ? TAB_ON : TAB_OFF;
   document.getElementById('tab-roster').className = isB ? TAB_OFF : TAB_ON;
 };
@@ -1334,10 +1378,123 @@ function renderLoading() {
   if (sub) sub.textContent = '…';
 }
 
+// =========================================================================
+// LOG DEGLI ARALDI
+// =========================================================================
+let logDateManual = false, editingLogId = null;
+
+function toLocalInput(ts) {
+  const d = new Date(ts);
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function resetLogComposer() {
+  editingLogId = null; logDateManual = false;
+  const t = document.getElementById('log-text');
+  const d = document.getElementById('log-datetime');
+  if (t) t.value = '';
+  if (d) d.value = toLocalInput(Date.now());
+  document.getElementById('log-editing-hint')?.classList.add('hidden');
+  document.getElementById('log-cancel-btn')?.classList.add('hidden');
+  const sb = document.getElementById('log-submit-btn');
+  if (sb) sb.textContent = 'Publish Notice';
+}
+
+window.markLogDateManual = function () { logDateManual = true; };
+
+window.submitLogEntry = async function () {
+  if (!isAdmin) return;
+  const text = document.getElementById('log-text').value.trim();
+  const dtVal = document.getElementById('log-datetime').value;
+  if (!text) { showToast("Write the notice first.", "error"); return; }
+  let ts = dtVal ? new Date(dtVal).getTime() : Date.now();
+  if (!Number.isFinite(ts)) ts = Date.now();
+  // Data non toccata a mano: usa il momento esatto della pubblicazione
+  else if (!logDateManual && !editingLogId) ts = Date.now();
+
+  const log = Array.isArray(tournamentState.log) ? [...tournamentState.log] : [];
+  const editing = editingLogId;
+  if (editing) {
+    const i = log.findIndex(e => e.id === editing);
+    if (i === -1) { showToast("That notice no longer exists.", "error"); resetLogComposer(); return; }
+    log[i] = { ...log[i], ts, text };
+  } else {
+    log.push({ id: "l_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 5), ts, text });
+  }
+  tournamentState.log = log;
+  await persistState();
+  if (lastSaveOk) {
+    resetLogComposer();
+    showToast(editing ? "Notice updated." : "Notice published.", "success");
+  }
+};
+
+window.editLogEntry = function (id) {
+  if (!isAdmin) return;
+  const e = (tournamentState.log || []).find(x => x.id === id);
+  if (!e) return;
+  editingLogId = id; logDateManual = true;
+  document.getElementById('log-text').value = e.text;
+  document.getElementById('log-datetime').value = toLocalInput(e.ts);
+  document.getElementById('log-editing-hint').classList.remove('hidden');
+  document.getElementById('log-cancel-btn').classList.remove('hidden');
+  document.getElementById('log-submit-btn').textContent = 'Save Changes';
+  const box = document.getElementById('log-composer');
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  document.getElementById('log-text').focus();
+};
+
+window.cancelLogEdit = function () { resetLogComposer(); };
+
+window.deleteLogEntry = function (id) {
+  if (!isAdmin) return;
+  openConfirm("Delete Notice", "Remove this notice from the log?", async () => {
+    tournamentState.log = (tournamentState.log || []).filter(e => e.id !== id);
+    if (editingLogId === id) resetLogComposer();
+    await persistState();
+    showToast("Notice deleted.", "info");
+  });
+};
+
+function renderLog() {
+  const list = document.getElementById('log-list');
+  const composer = document.getElementById('log-composer');
+  if (!list) return;
+  if (composer) composer.classList.toggle('hidden', !isAdmin);
+  const entries = [...(tournamentState.log || [])].sort((a, b) => b.ts - a.ts);
+  if (!entries.length) {
+    list.innerHTML = '<p class="text-center font-body italic text-umbrosia-ink/70 py-6">No notices have been proclaimed yet.</p>';
+    return;
+  }
+  list.innerHTML = entries.map(e => {
+    const d = new Date(e.ts);
+    const date = d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    const admin = isAdmin ? `
+      <div class="flex gap-2 mt-2">
+        <button onclick="editLogEntry('${e.id}')" class="text-xs font-heading text-umbrosia-burgundy hover:text-umbrosia-ink px-2 py-0.5 rounded border border-umbrosia-burgundy/30 hover:bg-umbrosia-gold/20 transition">Edit</button>
+        <button onclick="deleteLogEntry('${e.id}')" class="text-xs font-heading text-red-800 hover:text-red-600 px-2 py-0.5 rounded border border-red-800/30 hover:bg-red-100/60 transition">Delete</button>
+      </div>` : '';
+    return `
+      <article class="parchment-card rounded-xl p-4 flex flex-col sm:flex-row gap-2 sm:gap-4">
+        <div class="shrink-0 sm:w-28 flex sm:block items-baseline gap-2 sm:text-center sm:border-r sm:border-umbrosia-goldDark/40 sm:pr-4">
+          <div class="font-heading text-xs font-bold uppercase tracking-wider text-umbrosia-burgundy">${escapeHtml(date)}</div>
+          <div class="font-heading text-sm text-umbrosia-ink">${escapeHtml(time)}</div>
+        </div>
+        <div class="flex-1 min-w-0">
+          <p class="font-body text-base text-umbrosia-ink whitespace-pre-wrap break-words">${escapeHtml(e.text)}</p>
+          ${admin}
+        </div>
+      </article>`;
+  }).join('');
+}
+
 function renderAll() {
   if (!dataLoaded) { renderLoading(); return; }
   renderBracket();
   renderRoster();
+  renderLog();
 }
 
 function showToast(message, type = 'info') {
@@ -1358,6 +1515,14 @@ window.addEventListener('DOMContentLoaded', () => {
   if (ROYAL_EMBLEM_URL && ROYAL_EMBLEM_URL.trim() !== "") {
     document.getElementById('royal-emblem-img').src = ROYAL_EMBLEM_URL.trim();
   }
+  resetLogComposer();
+  // Finché la data non viene modificata a mano, il campo segue l'ora corrente
+  setInterval(() => {
+    if (!logDateManual && !editingLogId) {
+      const d = document.getElementById('log-datetime');
+      if (d) d.value = toLocalInput(Date.now());
+    }
+  }, 30000);
   initBackend();
 });
 
