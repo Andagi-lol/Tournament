@@ -584,9 +584,15 @@ async function initBackend() {
         setAdminState(ok);
         if (ok && !docExists) persistState();
       });
+      dot.className = "w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse";
+      label.textContent = "Connecting to the Royal Chronicles...";
       setupRealtimeListener();
-      dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]";
-      label.textContent = "Live Chronicles Connected";
+      setTimeout(() => {
+        if (!liveConfirmed) {
+          dot.className = "w-2.5 h-2.5 rounded-full bg-red-500";
+          label.textContent = "Database unreachable: is Firestore created? (see console F12)";
+        }
+      }, 10000);
     } else {
       useLocalFallback = true;
       const saved = localStorage.getItem('umbrosia_tournament_state');
@@ -605,8 +611,15 @@ async function initBackend() {
   }
 }
 
+let liveConfirmed = false;
+
 function setupRealtimeListener() {
-  onSnapshot(tournamentDocRef, (snap) => {
+  onSnapshot(tournamentDocRef, { includeMetadataChanges: true }, (snap) => {
+    if (!snap.metadata.fromCache && !liveConfirmed) {
+      liveConfirmed = true;
+      document.getElementById('connection-dot').className = "w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]";
+      document.getElementById('connection-label').textContent = "Live Chronicles Connected";
+    }
     docExists = snap.exists();
     if (snap.exists()) {
       tournamentState = normalizeTournamentState(snap.data());
@@ -637,16 +650,19 @@ async function persistState() {
   try {
     // Il render avviene dallo snapshot: se il server rifiuta la scrittura, la schermata torna com'era
     // Firestore non accetta array annidati: il tabellone viene salvato come stringa JSON
-    await setDoc(tournamentDocRef, {
-      participants: tournamentState.participants,
-      bracketJson: JSON.stringify(tournamentState.bracket),
-      updatedAt: tournamentState.updatedAt
-    });
+    await Promise.race([
+      setDoc(tournamentDocRef, {
+        participants: tournamentState.participants,
+        bracketJson: JSON.stringify(tournamentState.bracket),
+        updatedAt: tournamentState.updatedAt
+      }),
+      new Promise((_, reject) => setTimeout(() => reject({ code: 'timeout' }), 8000))
+    ]);
   } catch (err) {
     console.error("Error saving to Firestore:", err);
     lastSaveOk = false;
     renderAll();
-    showToast(`NOT SAVED (${err.code || 'error'}): ${err.code === 'permission-denied' ? 'Firestore rules refused the write. Check rules and admin email.' : 'check connection and admin login.'}`, "error");
+    showToast(`NOT SAVED (${err.code || 'error'}): ${err.code === 'permission-denied' ? 'Firestore rules refused the write. Check rules and admin email.' : err.code === 'timeout' ? 'the database did not answer. Check that Firestore is created and rules are published.' : 'check connection and admin login.'}`, "error");
   }
 }
 
