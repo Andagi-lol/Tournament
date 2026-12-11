@@ -309,6 +309,11 @@
     <!-- ===================================================================== -->
     <!-- SEZIONE 1: TABELLONE DINAMICO DEL TORNEO (QUALSIASI NUMERO DI SFIDANTI) -->
     <!-- ===================================================================== -->
+    <div id="bracket-view-toggle" class="md:hidden flex justify-center gap-2 mb-3">
+      <button id="view-mode-rounds" onclick="setMobileViewMode('rounds')" class="px-4 py-2 rounded-xl font-heading text-xs transition">By Round</button>
+      <button id="view-mode-full" onclick="setMobileViewMode('full')" class="px-4 py-2 rounded-xl font-heading text-xs transition">Full Bracket</button>
+    </div>
+
     <section id="view-bracket" class="parchment-panel rounded-2xl p-4 sm:p-8 overflow-x-auto">
       <div id="bracket-scroll-wrapper" class="min-w-[820px]">
         <!-- Intestazione Dinamica delle Colonne del Tabellone -->
@@ -331,18 +336,27 @@
     <!-- LOG DEGLI ARALDI: AVVISI E COMUNICAZIONI (sotto il tabellone)         -->
     <!-- ===================================================================== -->
     <section id="view-log" class="parchment-panel rounded-2xl p-5 sm:p-8 mt-6">
-      <div class="border-b-2 border-umbrosia-goldDark/40 pb-4 mb-5">
-        <h2 class="font-display text-xl sm:text-2xl font-bold text-umbrosia-ink">Heralds' Log</h2>
-        <p class="text-sm sm:text-base text-umbrosia-ink/80 mt-0.5">
-          Proclamations and results from the lists, newest first.
-        </p>
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b-2 border-umbrosia-goldDark/40 pb-4 mb-5">
+        <div>
+          <h2 class="font-display text-xl sm:text-2xl font-bold text-umbrosia-ink">Heralds' Log</h2>
+          <p class="text-sm sm:text-base text-umbrosia-ink/80 mt-0.5">
+            Proclamations and results from the lists, newest first.
+          </p>
+        </div>
+        <div class="flex items-center gap-2.5 px-3 py-1.5 rounded-lg border border-umbrosia-goldDark/60 bg-[#fffaf0]/70" title="Current time in London (GMT+0)">
+          <span class="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
+          <div class="leading-tight">
+            <div id="log-clock-time" class="font-heading text-lg font-bold text-umbrosia-ink tabular-nums">--:--:--</div>
+            <div id="log-clock-date" class="font-heading text-[10px] uppercase tracking-wider text-umbrosia-burgundy">GMT+0</div>
+          </div>
+        </div>
       </div>
 
       <!-- Compositore (solo admin). Resta fuori dalla lista: gli aggiornamenti live non cancellano ciò che si sta scrivendo -->
       <div id="log-composer" class="hidden mb-6 parchment-card rounded-xl p-4 space-y-3">
         <div class="flex flex-wrap items-end gap-3">
           <div class="w-full sm:w-auto">
-            <label for="log-datetime" class="block text-[11px] font-heading uppercase text-umbrosia-ink/75">Date &amp; Time</label>
+            <label for="log-datetime" class="block text-[11px] font-heading uppercase text-umbrosia-ink/75">Date &amp; Time (GMT)</label>
             <input id="log-datetime" type="datetime-local" oninput="markLogDateManual()"
               class="w-full sm:w-auto px-2.5 py-1.5 rounded bg-[#fffaf0] border border-umbrosia-goldDark/70 text-sm font-heading text-umbrosia-ink focus:outline-none focus:border-umbrosia-burgundy" />
           </div>
@@ -775,6 +789,7 @@ window.switchTab = function (tab) {
   document.getElementById('view-bracket').classList.toggle('hidden', !isB);
   document.getElementById('view-roster').classList.toggle('hidden', isB);
   document.getElementById('view-log').classList.toggle('hidden', !isB);
+  document.getElementById('bracket-view-toggle')?.classList.toggle('hidden', !isB);
   if (isB) fitBracket();
   document.getElementById('tab-bracket').className = isB ? TAB_ON : TAB_OFF;
   document.getElementById('tab-roster').className = isB ? TAB_OFF : TAB_ON;
@@ -1254,6 +1269,26 @@ function isMobileView() { return mobileMQ.matches; }
 let bracketRenderedMobile = false;
 let mobileRoundSel = null; // null = automatico (turno in corso)
 
+// Su telefono: 'rounds' = un turno alla volta, 'full' = schema completo con scroll orizzontale
+let mobileViewMode = 'rounds';
+try { if (localStorage.getItem('umbrosia_mobile_view') === 'full') mobileViewMode = 'full'; } catch (e) {}
+function usePhoneRounds() { return isMobileView() && mobileViewMode === 'rounds'; }
+
+window.setMobileViewMode = function (mode) {
+  mobileViewMode = mode === 'full' ? 'full' : 'rounds';
+  try { localStorage.setItem('umbrosia_mobile_view', mobileViewMode); } catch (e) {}
+  renderBracket();
+};
+
+function syncViewToggle() {
+  const ON = 'btn-gold';
+  const OFF = 'bg-[#241811] text-umbrosia-goldLight border border-umbrosia-gold/50';
+  [['view-mode-rounds', 'rounds'], ['view-mode-full', 'full']].forEach(([id, mode]) => {
+    const el = document.getElementById(id);
+    if (el) el.className = 'px-4 py-2 rounded-xl font-heading text-xs transition ' + (mobileViewMode === mode ? ON : OFF);
+  });
+}
+
 function centerActivePill() {
   const pills = document.getElementById('mobile-round-pills');
   const act = pills && pills.querySelector('[data-active]');
@@ -1265,10 +1300,16 @@ function fitBracket() {
   const wrapper = document.getElementById('bracket-scroll-wrapper');
   const hint = document.getElementById('bracket-scroll-hint');
   if (!section || !wrapper || section.classList.contains('hidden')) return;
-  if (isMobileView()) {
+  if (usePhoneRounds()) {
     wrapper.style.zoom = 1;
     if (hint) hint.classList.add('hidden');
     centerActivePill();
+    return;
+  }
+  if (isMobileView()) {
+    // telefono, schema completo: dimensione naturale e scroll orizzontale
+    wrapper.style.zoom = 1;
+    if (hint) hint.classList.toggle('hidden', section.scrollWidth <= section.clientWidth + 1);
     return;
   }
   wrapper.style.zoom = 1;
@@ -1359,7 +1400,7 @@ let fitRaf = null;
 window.addEventListener('resize', () => {
   if (fitRaf) cancelAnimationFrame(fitRaf);
   fitRaf = requestAnimationFrame(() => {
-    if (dataLoaded && isMobileView() !== bracketRenderedMobile) renderBracket();
+    if (dataLoaded && usePhoneRounds() !== bracketRenderedMobile) renderBracket();
     else fitBracket();
   });
 });
@@ -1373,7 +1414,8 @@ function renderBracket() {
   const b = tournamentState.bracket;
   const rounds = b.rounds || [];
   if (mobileRoundSel !== null && mobileRoundSel > rounds.length) mobileRoundSel = null;
-  bracketRenderedMobile = isMobileView();
+  bracketRenderedMobile = usePhoneRounds();
+  syncViewToggle();
   if (bracketRenderedMobile) { renderBracketMobile(b); fitBracket(); return; }
   const totalCols = rounds.length + 1;
 
@@ -1502,10 +1544,28 @@ function renderLoading() {
 // =========================================================================
 let logDateManual = false, editingLogId = null;
 
-function toLocalInput(ts) {
+// Tutti gli orari del log sono in GMT+0 (Londra), qualunque sia il fuso del dispositivo
+function toGmtInput(ts) {
   const d = new Date(ts);
   const pad = n => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+}
+
+// Il valore del campo datetime-local viene letto come GMT, non come ora locale
+function parseGmtInput(v) {
+  if (!v) return NaN;
+  return Date.parse((v.length === 16 ? v + ':00' : v) + 'Z');
+}
+
+const LOG_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function updateLogClock() {
+  const t = document.getElementById('log-clock-time');
+  const dEl = document.getElementById('log-clock-date');
+  if (!t || !dEl) return;
+  const n = new Date();
+  const p2 = x => String(x).padStart(2, '0');
+  t.textContent = `${p2(n.getUTCHours())}:${p2(n.getUTCMinutes())}:${p2(n.getUTCSeconds())}`;
+  dEl.textContent = `${LOG_DAYS[n.getUTCDay()]} ${n.getUTCDate()} ${LOG_MONTHS[n.getUTCMonth()]} ${n.getUTCFullYear()} · GMT+0`;
 }
 
 function resetLogComposer() {
@@ -1513,7 +1573,7 @@ function resetLogComposer() {
   const t = document.getElementById('log-text');
   const d = document.getElementById('log-datetime');
   if (t) t.value = '';
-  if (d) d.value = toLocalInput(Date.now());
+  if (d) d.value = toGmtInput(Date.now());
   document.getElementById('log-editing-hint')?.classList.add('hidden');
   document.getElementById('log-cancel-btn')?.classList.add('hidden');
   const sb = document.getElementById('log-submit-btn');
@@ -1527,7 +1587,7 @@ window.submitLogEntry = async function () {
   const text = document.getElementById('log-text').value.trim();
   const dtVal = document.getElementById('log-datetime').value;
   if (!text) { showToast("Write the notice first.", "error"); return; }
-  let ts = dtVal ? new Date(dtVal).getTime() : Date.now();
+  let ts = dtVal ? parseGmtInput(dtVal) : Date.now();
   if (!Number.isFinite(ts)) ts = Date.now();
   // Data non toccata a mano: usa il momento esatto della pubblicazione
   else if (!logDateManual && !editingLogId) ts = Date.now();
@@ -1555,7 +1615,7 @@ window.editLogEntry = function (id) {
   if (!e) return;
   editingLogId = id; logDateManual = true;
   document.getElementById('log-text').value = e.text;
-  document.getElementById('log-datetime').value = toLocalInput(e.ts);
+  document.getElementById('log-datetime').value = toGmtInput(e.ts);
   document.getElementById('log-editing-hint').classList.remove('hidden');
   document.getElementById('log-cancel-btn').classList.remove('hidden');
   document.getElementById('log-submit-btn').textContent = 'Save Changes';
@@ -1591,8 +1651,8 @@ function renderLog() {
   }
   list.innerHTML = entries.map(e => {
     const d = new Date(e.ts);
-    const date = `${d.getDate()} ${LOG_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
-    const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    const date = `${d.getUTCDate()} ${LOG_MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+    const time = `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} GMT`;
     const admin = isAdmin ? `
       <div class="flex gap-2 mt-2">
         <button onclick="editLogEntry('${e.id}')" class="text-xs font-heading text-umbrosia-burgundy hover:text-umbrosia-ink px-2 py-0.5 rounded border border-umbrosia-burgundy/30 hover:bg-umbrosia-gold/20 transition">Edit</button>
@@ -1637,12 +1697,14 @@ window.addEventListener('DOMContentLoaded', () => {
   if (ROYAL_EMBLEM_URL && ROYAL_EMBLEM_URL.trim() !== "") {
     document.getElementById('royal-emblem-img').src = ROYAL_EMBLEM_URL.trim();
   }
+  updateLogClock();
+  setInterval(updateLogClock, 1000);
   resetLogComposer();
   // Finché la data non viene modificata a mano, il campo segue l'ora corrente
   setInterval(() => {
     if (!logDateManual && !editingLogId) {
       const d = document.getElementById('log-datetime');
-      if (d) d.value = toLocalInput(Date.now());
+      if (d) d.value = toGmtInput(Date.now());
     }
   }, 30000);
   initBackend();
