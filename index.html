@@ -582,7 +582,7 @@ async function initBackend() {
       onAuthStateChanged(auth, (user) => {
         const ok = !!user && user.email === ADMIN_EMAIL;
         setAdminState(ok);
-        if (ok && !docExists) persistState();
+        if (ok && liveConfirmed && !docExists) persistState();
       });
       dot.className = "w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse";
       label.textContent = "Connecting to the Royal Chronicles...";
@@ -612,6 +612,7 @@ async function initBackend() {
 }
 
 let liveConfirmed = false;
+let creatingDoc = false;
 
 function setupRealtimeListener() {
   onSnapshot(tournamentDocRef, { includeMetadataChanges: true }, (snap) => {
@@ -621,6 +622,10 @@ function setupRealtimeListener() {
       document.getElementById('connection-label').textContent = "Live Chronicles Connected";
     }
     docExists = snap.exists();
+    if (liveConfirmed && !snap.exists() && isAdmin && !creatingDoc) {
+      creatingDoc = true;
+      persistState();
+    }
     if (snap.exists()) {
       tournamentState = normalizeTournamentState(snap.data());
     }
@@ -638,6 +643,11 @@ let lastSaveOk = true;
 async function persistState() {
   tournamentState.updatedAt = Date.now();
   lastSaveOk = true;
+  if (!useLocalFallback && tournamentDocRef && !liveConfirmed) {
+    lastSaveOk = false;
+    showToast("Not connected to the database yet: wait for the green light and retry.", "error");
+    return;
+  }
   if (useLocalFallback || !tournamentDocRef) {
     renderAll();
     localStorage.setItem('umbrosia_tournament_state', JSON.stringify({
