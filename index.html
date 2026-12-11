@@ -247,7 +247,7 @@
 
         <button id="tab-roster" onclick="switchTab('roster')" class="px-4 py-2 rounded-xl font-heading text-xs sm:text-sm transition flex items-center gap-2 bg-[#241811] text-umbrosia-goldLight border border-umbrosia-gold/50 hover:border-umbrosia-gold">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
-          Roll of Contenders (<span id="roster-count">8</span>)
+          Roll of Contenders (<span id="roster-count">…</span>)
         </button>
       </div>
     </div>
@@ -317,7 +317,7 @@
             Royal Roll of Contenders &amp; Noble Houses
           </h2>
           <p class="text-sm sm:text-base text-umbrosia-ink/80 mt-0.5">
-            Champions sworn to the Tournament (<span id="roster-subtitle-count">8</span> registered). Heralds can add or remove contenders at any time and scale the bracket automatically.
+            Champions sworn to the Tournament (<span id="roster-subtitle-count">…</span> registered). Heralds can add or remove contenders at any time and scale the bracket automatically.
           </p>
         </div>
 
@@ -565,6 +565,7 @@ function normalizeTournamentState(raw) {
 
 let tournamentState = normalizeTournamentState({ participants: DEFAULT_PARTICIPANTS });
 let db = null, auth = null, tournamentDocRef = null;
+let dataLoaded = false;
 let isAdmin = false, currentTab = 'bracket', useLocalFallback = false, docExists = false;
 
 // =========================================================================
@@ -600,6 +601,7 @@ async function initBackend() {
       dot.className = "w-2.5 h-2.5 rounded-full bg-amber-400";
       label.textContent = "Local Archive (Add Firebase Keys for Live Sync)";
       document.getElementById('local-pin-hint').classList.remove('hidden');
+      dataLoaded = true;
       renderAll();
     }
   } catch (err) {
@@ -607,6 +609,7 @@ async function initBackend() {
     useLocalFallback = true;
     dot.className = "w-2.5 h-2.5 rounded-full bg-red-400";
     label.textContent = "Offline - Local Archive Mode";
+    dataLoaded = true;
     renderAll();
   }
 }
@@ -622,6 +625,7 @@ function setupRealtimeListener() {
       document.getElementById('connection-label').textContent = "Live Chronicles Connected";
     }
     docExists = snap.exists();
+    if (snap.exists() || liveConfirmed) dataLoaded = true;
     if (liveConfirmed && !snap.exists() && isAdmin && !creatingDoc) {
       creatingDoc = true;
       persistState();
@@ -1226,7 +1230,23 @@ function renderRoster() {
   }).join('');
 }
 
-function renderAll() { renderBracket(); renderRoster(); }
+function renderLoading() {
+  document.getElementById('bracket-headers').innerHTML = '';
+  const grid = document.getElementById('bracket-grid');
+  grid.style.gridTemplateColumns = '1fr';
+  grid.style.minHeight = '260px';
+  grid.innerHTML = '<div class="flex items-center justify-center text-center font-body italic text-lg text-umbrosia-ink/70">Consulting the Royal Chronicles...</div>';
+  document.getElementById('roster-grid').innerHTML = '<p class="col-span-full text-center font-body italic text-umbrosia-ink/70 py-8">Consulting the Royal Chronicles...</p>';
+  document.getElementById('roster-count').textContent = '…';
+  const sub = document.getElementById('roster-subtitle-count');
+  if (sub) sub.textContent = '…';
+}
+
+function renderAll() {
+  if (!dataLoaded) { renderLoading(); return; }
+  renderBracket();
+  renderRoster();
+}
 
 function showToast(message, type = 'info') {
   const container = document.getElementById('toast-container');
