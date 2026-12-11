@@ -176,6 +176,11 @@
     [draggable="true"] { -webkit-user-drag: element; }
     .dragging { opacity: 0.45; }
     .drop-ok { outline: 2px dashed #6e141a; outline-offset: 2px; background-color: rgba(200,155,60,0.22) !important; }
+
+    /* Telefono: 16px nei campi per evitare lo zoom automatico di iOS al focus */
+    @media (max-width: 639px) {
+      input, select, textarea { font-size: 16px !important; }
+    }
   </style>
 </head>
 <body class="antialiased selection:bg-umbrosia-burgundy selection:text-umbrosia-goldLight">
@@ -239,13 +244,13 @@
       </div>
 
       <!-- Destra: Navigazione Schede -->
-      <div class="flex flex-wrap justify-center md:justify-end gap-2.5 shrink-0">
-        <button id="tab-bracket" onclick="switchTab('bracket')" class="px-4 py-2 rounded-xl font-heading text-xs sm:text-sm transition flex items-center gap-2 btn-gold">
+      <div class="flex flex-wrap w-full md:w-auto justify-center md:justify-end gap-2 sm:gap-2.5 md:shrink-0">
+        <button id="tab-bracket" onclick="switchTab('bracket')" class="px-3 sm:px-4 py-2 rounded-xl font-heading text-xs sm:text-sm transition flex items-center justify-center gap-2 flex-1 md:flex-none btn-gold">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2"/></svg>
           Tournament Bracket
         </button>
 
-        <button id="tab-roster" onclick="switchTab('roster')" class="px-4 py-2 rounded-xl font-heading text-xs sm:text-sm transition flex items-center gap-2 bg-[#241811] text-umbrosia-goldLight border border-umbrosia-gold/50 hover:border-umbrosia-gold">
+        <button id="tab-roster" onclick="switchTab('roster')" class="px-3 sm:px-4 py-2 rounded-xl font-heading text-xs sm:text-sm transition flex items-center justify-center gap-2 flex-1 md:flex-none bg-[#241811] text-umbrosia-goldLight border border-umbrosia-gold/50 hover:border-umbrosia-gold">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
           Roll of Contenders (<span id="roster-count">…</span>)
         </button>
@@ -268,8 +273,8 @@
           </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5">
-          <div class="flex items-center gap-1.5 px-2 py-1 rounded-lg border border-umbrosia-goldDark/60 bg-[#fffaf0]/70">
+        <div class="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+          <div class="flex items-center justify-between md:justify-start gap-1.5 px-2 py-1 rounded-lg border border-umbrosia-goldDark/60 bg-[#fffaf0]/70 w-full md:w-auto">
             <label for="empty-size" class="font-heading text-[11px] uppercase text-umbrosia-ink/75">Seats</label>
             <select id="empty-size" class="px-1.5 py-1 rounded bg-[#fffaf0] border border-umbrosia-goldDark/70 text-sm font-heading text-umbrosia-ink focus:outline-none focus:border-umbrosia-burgundy">
               <option value="4">4</option>
@@ -284,17 +289,17 @@
             </button>
           </div>
 
-          <button onclick="generateBracketFromRoster(false)" class="btn-gold px-4 py-2 rounded-lg text-xs sm:text-sm flex items-center gap-1.5" title="Fill the bracket with all registered contenders, in Roll order">
+          <button onclick="generateBracketFromRoster(false)" class="btn-gold px-4 py-2.5 sm:py-2 rounded-lg text-xs sm:text-sm flex items-center justify-center gap-1.5 w-full sm:w-auto" title="Fill the bracket with all registered contenders, in Roll order">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
             Fill in Roll Order
           </button>
 
-          <button onclick="generateBracketFromRoster(true)" class="btn-heraldic px-4 py-2 rounded-lg text-xs sm:text-sm flex items-center gap-1.5" title="Fill the bracket with all registered contenders, drawn at random">
+          <button onclick="generateBracketFromRoster(true)" class="btn-heraldic px-4 py-2.5 sm:py-2 rounded-lg text-xs sm:text-sm flex items-center justify-center gap-1.5 w-full sm:w-auto" title="Fill the bracket with all registered contenders, drawn at random">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
             Fill by Random Draw
           </button>
 
-          <button onclick="confirmResetMatches()" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-heading bg-stone-800 text-amber-200 border border-amber-700/60 hover:bg-stone-700 transition">
+          <button onclick="confirmResetMatches()" class="w-full sm:w-auto px-3.5 py-2.5 sm:py-2 rounded-lg text-xs sm:text-sm font-heading bg-stone-800 text-amber-200 border border-amber-700/60 hover:bg-stone-700 transition">
             Reset Results
           </button>
         </div>
@@ -317,8 +322,8 @@
         </div>
       </div>
 
-      <p class="mt-4 text-center text-xs text-umbrosia-ink/70 italic">
-        Scroll horizontally across the parchment if the bracket expands to larger realms &rarr;
+      <p id="bracket-scroll-hint" class="mt-4 text-center text-xs text-umbrosia-ink/70 italic">
+        Scroll horizontally across the parchment to see the whole bracket &rarr;
       </p>
     </section>
 
@@ -336,10 +341,10 @@
       <!-- Compositore (solo admin). Resta fuori dalla lista: gli aggiornamenti live non cancellano ciò che si sta scrivendo -->
       <div id="log-composer" class="hidden mb-6 parchment-card rounded-xl p-4 space-y-3">
         <div class="flex flex-wrap items-end gap-3">
-          <div>
+          <div class="w-full sm:w-auto">
             <label for="log-datetime" class="block text-[11px] font-heading uppercase text-umbrosia-ink/75">Date &amp; Time</label>
             <input id="log-datetime" type="datetime-local" oninput="markLogDateManual()"
-              class="px-2.5 py-1.5 rounded bg-[#fffaf0] border border-umbrosia-goldDark/70 text-sm font-heading text-umbrosia-ink focus:outline-none focus:border-umbrosia-burgundy" />
+              class="w-full sm:w-auto px-2.5 py-1.5 rounded bg-[#fffaf0] border border-umbrosia-goldDark/70 text-sm font-heading text-umbrosia-ink focus:outline-none focus:border-umbrosia-burgundy" />
           </div>
           <span id="log-editing-hint" class="hidden text-xs font-heading uppercase tracking-wider text-umbrosia-burgundy font-bold pb-2">Editing an existing notice</span>
         </div>
@@ -374,13 +379,13 @@
           </p>
         </div>
 
-        <div id="roster-admin-actions" class="hidden flex flex-wrap items-center gap-2.5">
-          <button onclick="addContender()" class="btn-heraldic px-4 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-1.5">
+        <div id="roster-admin-actions" class="hidden flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+          <button onclick="addContender()" class="btn-heraldic px-4 py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 flex-1 sm:flex-none">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
             Add Contender
           </button>
 
-          <button onclick="saveRosterChanges()" class="btn-gold px-5 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-2">
+          <button onclick="saveRosterChanges()" class="btn-gold px-5 py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 flex-1 sm:flex-none">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
             Save Roll &amp; Update Names
           </button>
@@ -440,7 +445,7 @@
   <!-- ===================================================================== -->
   <!-- NOTIFICA TOAST ARALDICA (SOSTITUISCE QUALSIASI ALERT) -->
   <!-- ===================================================================== -->
-  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+  <div id="toast-container" class="fixed bottom-4 left-3 right-3 sm:left-auto sm:bottom-5 sm:right-5 z-50 flex flex-col gap-2 sm:max-w-sm pointer-events-none"></div>
 
   <!-- ===================================================================== -->
   <!-- MODALE DI CONFERMA PERSONALIZZATA -->
@@ -761,8 +766,8 @@ async function persistState() {
 // =========================================================================
 // SCHEDE & ALBO
 // =========================================================================
-const TAB_ON = "px-4 py-2 rounded-xl font-heading text-xs sm:text-sm transition flex items-center gap-2 btn-gold";
-const TAB_OFF = "px-4 py-2 rounded-xl font-heading text-xs sm:text-sm transition flex items-center gap-2 bg-[#241811] text-umbrosia-goldLight border border-umbrosia-gold/50 hover:border-umbrosia-gold";
+const TAB_ON = "px-3 sm:px-4 py-2 rounded-xl font-heading text-xs sm:text-sm transition flex items-center justify-center gap-2 flex-1 md:flex-none btn-gold";
+const TAB_OFF = "px-3 sm:px-4 py-2 rounded-xl font-heading text-xs sm:text-sm transition flex items-center justify-center gap-2 flex-1 md:flex-none bg-[#241811] text-umbrosia-goldLight border border-umbrosia-gold/50 hover:border-umbrosia-gold";
 
 window.switchTab = function (tab) {
   currentTab = tab;
@@ -770,6 +775,7 @@ window.switchTab = function (tab) {
   document.getElementById('view-bracket').classList.toggle('hidden', !isB);
   document.getElementById('view-roster').classList.toggle('hidden', isB);
   document.getElementById('view-log').classList.toggle('hidden', !isB);
+  if (isB) fitBracket();
   document.getElementById('tab-bracket').className = isB ? TAB_ON : TAB_OFF;
   document.getElementById('tab-roster').className = isB ? TAB_OFF : TAB_ON;
 };
@@ -1174,9 +1180,9 @@ function renderSlot(match, slotNo, r, m) {
     right = `
       <input id="sc-${r}-${m}-${slotNo}" type="number" min="0" step="1" value="${score ?? ''}" placeholder="–"
         onkeydown="if(event.key==='Enter')saveScore(${r},${m})"
-        class="w-12 px-1 py-0.5 rounded border border-umbrosia-goldDark/70 bg-[#fffaf0] text-center text-sm font-heading text-umbrosia-ink focus:outline-none focus:border-umbrosia-burgundy" />
+        class="w-12 px-1 py-1.5 md:py-0.5 rounded border border-umbrosia-goldDark/70 bg-[#fffaf0] text-center text-sm font-heading text-umbrosia-ink focus:outline-none focus:border-umbrosia-burgundy" />
       <button onclick="advanceWinner(${r},${m},'${p.id}')" title="${isWinner ? 'Click again to undo this victory' : 'Declare victor / advance'}"
-        class="w-7 h-7 rounded-full text-sm shrink-0 border ${isWinner ? 'bg-umbrosia-burgundy text-umbrosia-goldLight border-umbrosia-gold' : 'bg-[#f3e2b8] text-umbrosia-burgundy border-umbrosia-goldDark/60 hover:bg-umbrosia-burgundy hover:text-umbrosia-goldLight'} transition">♛</button>`;
+        class="w-9 h-9 md:w-7 md:h-7 rounded-full text-base md:text-sm shrink-0 border ${isWinner ? 'bg-umbrosia-burgundy text-umbrosia-goldLight border-umbrosia-gold' : 'bg-[#f3e2b8] text-umbrosia-burgundy border-umbrosia-goldDark/60 hover:bg-umbrosia-burgundy hover:text-umbrosia-goldLight'} transition">♛</button>`;
   } else {
     if (score !== null && score !== undefined) right += `<span class="font-heading text-sm font-bold text-umbrosia-ink">${score}</span>`;
     if (isWinner) right += `<span class="text-umbrosia-burgundy font-display text-sm shrink-0" title="${isBye ? 'Bye' : 'Victor'}">♛</span>`;
@@ -1204,11 +1210,11 @@ function renderMatchCard(match, r, m, label) {
       <div class="flex items-center justify-between text-[10px] font-heading uppercase tracking-wider text-umbrosia-goldDark px-1">
         <span>${label}</span>
         ${match.isBye ? '<span class="text-umbrosia-burgundy font-bold">Bye</span>'
-          : (interactive ? '<span class="text-umbrosia-burgundy font-bold">Score · ♛ · drag</span>' : '')}
+          : (interactive ? '<span class="text-umbrosia-burgundy font-bold">Score · ♛<span class="hidden md:inline"> · drag</span></span>' : '')}
       </div>
       ${renderSlot(match, 1, r, m)}
       ${renderSlot(match, 2, r, m)}
-      ${interactive ? `<div class="flex justify-end pt-0.5"><button onclick="saveScore(${r},${m})" class="btn-heraldic px-3 py-1 rounded-md text-[11px]">Save score</button></div>` : ''}
+      ${interactive ? `<div class="flex justify-end pt-0.5"><button onclick="saveScore(${r},${m})" class="btn-heraldic px-4 py-2 md:px-3 md:py-1 rounded-md text-xs md:text-[11px]">Save score</button></div>` : ''}
     </div>`;
 }
 
@@ -1237,6 +1243,127 @@ function podiumCard(place, p) {
     </div>`;
 }
 
+// =========================================================================
+// LAYOUT DEL TABELLONE
+//  - desktop/tablet: tutte le colonne, con zoom automatico alla larghezza disponibile
+//  - telefono (< 768px): un turno alla volta, a tutta larghezza, con selettore dei turni
+// =========================================================================
+const BRACKET_MIN_SCALE = 0.5;
+const mobileMQ = window.matchMedia('(max-width: 767px)');
+function isMobileView() { return mobileMQ.matches; }
+let bracketRenderedMobile = false;
+let mobileRoundSel = null; // null = automatico (turno in corso)
+
+function centerActivePill() {
+  const pills = document.getElementById('mobile-round-pills');
+  const act = pills && pills.querySelector('[data-active]');
+  if (pills && act) pills.scrollLeft = act.offsetLeft - (pills.clientWidth - act.offsetWidth) / 2;
+}
+
+function fitBracket() {
+  const section = document.getElementById('view-bracket');
+  const wrapper = document.getElementById('bracket-scroll-wrapper');
+  const hint = document.getElementById('bracket-scroll-hint');
+  if (!section || !wrapper || section.classList.contains('hidden')) return;
+  if (isMobileView()) {
+    wrapper.style.zoom = 1;
+    if (hint) hint.classList.add('hidden');
+    centerActivePill();
+    return;
+  }
+  wrapper.style.zoom = 1;
+  const cs = getComputedStyle(section);
+  const avail = section.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const needed = parseFloat(wrapper.style.minWidth) || wrapper.scrollWidth;
+  const scale = Math.max(BRACKET_MIN_SCALE, Math.min(1, avail / needed));
+  wrapper.style.zoom = scale;
+  if (hint) hint.classList.toggle('hidden', section.scrollWidth <= section.clientWidth + 1);
+}
+
+function renderPodiumColumn(b) {
+  const rounds = b.rounds || [];
+  const finalMatch = rounds.length ? rounds[rounds.length - 1][0] : null;
+  const first = getParticipantById(b.champion);
+  const second = (finalMatch && finalMatch.winner && finalMatch.p1 && finalMatch.p2)
+    ? getParticipantById(finalMatch.winner === finalMatch.p1 ? finalMatch.p2 : finalMatch.p1) : null;
+  const third = b.third ? getParticipantById(b.third.winner) : null;
+  return `
+    <div class="flex flex-col justify-center gap-4">
+      ${podiumCard(1, first)}
+      ${rounds.length ? podiumCard(2, second) : ''}
+      ${rounds.length >= 2 ? podiumCard(3, third) : ''}
+    </div>`;
+}
+
+// Turno da mostrare di default: il primo con uno scontro pronto da giocare
+function autoMobileRound(b) {
+  const rounds = b.rounds || [];
+  for (let r = 0; r < rounds.length; r++) {
+    if (rounds[r].some(m => !m.isBye && !m.winner && m.p1 && m.p2)) return r;
+  }
+  const t = b.third;
+  if (t && !t.auto && t.p1 && t.p2 && !t.winner) return rounds.length - 1;
+  if (b.champion) return rounds.length; // podio
+  return 0;
+}
+
+window.selectMobileRound = function (i) {
+  mobileRoundSel = i;
+  renderBracket();
+};
+
+function renderBracketMobile(b) {
+  const headersEl = document.getElementById('bracket-headers');
+  const grid = document.getElementById('bracket-grid');
+  const wrapper = document.getElementById('bracket-scroll-wrapper');
+  const rounds = b.rounds || [];
+  const podiumIdx = rounds.length;
+  let sel = mobileRoundSel === null ? autoMobileRound(b) : mobileRoundSel;
+  if (sel > podiumIdx) sel = podiumIdx;
+
+  wrapper.style.minWidth = '0';
+  wrapper.style.zoom = 1;
+  headersEl.style.gridTemplateColumns = '1fr';
+  grid.style.gridTemplateColumns = '1fr';
+  grid.style.minHeight = '0';
+
+  const labels = rounds.map((_, i) => getRoundMetadata(i, rounds.length).title).concat(['Podium']);
+  headersEl.innerHTML = `<div id="mobile-round-pills" class="flex gap-2 overflow-x-auto relative pb-1 text-left">` +
+    labels.map((label, i) => `
+      <button onclick="selectMobileRound(${i})" ${i === sel ? 'data-active' : ''}
+        class="shrink-0 px-3.5 py-2 rounded-xl font-heading text-xs transition ${i === sel ? 'btn-gold' : 'bg-[#241811] text-umbrosia-goldLight border border-umbrosia-gold/50'}">${label}</button>`).join('') +
+    `</div>`;
+
+  let html;
+  if (sel === podiumIdx) {
+    html = renderPodiumColumn(b);
+  } else {
+    const matches = rounds[sel];
+    const isFinal = sel === rounds.length - 1;
+    const meta = getRoundMetadata(sel, rounds.length);
+    const real = matches.filter(m => !m.isBye);
+    const done = real.filter(m => m.winner).length;
+    html = `
+      <div class="flex items-baseline justify-between px-1">
+        <span class="font-heading text-xs uppercase tracking-widest text-umbrosia-burgundy font-bold">${meta.subtitle}</span>
+        <span class="font-heading text-xs text-umbrosia-ink/70">${done} of ${real.length} decided</span>
+      </div>` +
+      matches.map((m, mIdx) => renderMatchCard(m, sel, mIdx, isFinal ? 'Royal Finale' : `Joust ${mIdx + 1}`)).join('');
+    if (isFinal && b.third && !b.third.auto) html += renderMatchCard(b.third, -1, 0, 'Third Place Joust');
+  }
+  grid.innerHTML = `<div class="flex flex-col gap-3">${html}</div>`;
+  centerActivePill();
+}
+
+let fitRaf = null;
+window.addEventListener('resize', () => {
+  if (fitRaf) cancelAnimationFrame(fitRaf);
+  fitRaf = requestAnimationFrame(() => {
+    if (dataLoaded && isMobileView() !== bracketRenderedMobile) renderBracket();
+    else fitBracket();
+  });
+});
+
 function renderBracket() {
   const headersEl = document.getElementById('bracket-headers');
   const grid = document.getElementById('bracket-grid');
@@ -1245,6 +1372,9 @@ function renderBracket() {
 
   const b = tournamentState.bracket;
   const rounds = b.rounds || [];
+  if (mobileRoundSel !== null && mobileRoundSel > rounds.length) mobileRoundSel = null;
+  bracketRenderedMobile = isMobileView();
+  if (bracketRenderedMobile) { renderBracketMobile(b); fitBracket(); return; }
   const totalCols = rounds.length + 1;
 
   wrapper.style.minWidth = `${Math.max(820, totalCols * 245)}px`;
@@ -1268,21 +1398,10 @@ function renderBracket() {
     return `<div class="flex flex-col ${isFinal ? 'justify-center gap-8' : 'justify-around gap-4'}">${html}</div>`;
   }).join('');
 
-  // Podio
-  const finalMatch = rounds.length ? rounds[rounds.length - 1][0] : null;
-  const first = getParticipantById(b.champion);
-  const second = (finalMatch && finalMatch.winner && finalMatch.p1 && finalMatch.p2)
-    ? getParticipantById(finalMatch.winner === finalMatch.p1 ? finalMatch.p2 : finalMatch.p1) : null;
-  const third = b.third ? getParticipantById(b.third.winner) : null;
-
-  const podiumHtml = `
-    <div class="flex flex-col justify-center gap-4">
-      ${podiumCard(1, first)}
-      ${rounds.length ? podiumCard(2, second) : ''}
-      ${rounds.length >= 2 ? podiumCard(3, third) : ''}
-    </div>`;
+  const podiumHtml = renderPodiumColumn(b);
 
   grid.innerHTML = roundsHtml + podiumHtml;
+  fitBracket();
 }
 
 function renderCrest(participant, sizeClasses = "w-10 h-12") {
