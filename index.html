@@ -240,10 +240,18 @@
           <p class="font-body italic text-sm sm:text-base text-[#d8c49e] mt-0.5">
             Official feudal lists of Lands of Lords — Noble Houses, Champions, and Jousts
           </p>
-          <p class="mt-2 inline-flex items-center gap-2 px-3 py-1 rounded-full border border-umbrosia-gold/50 bg-[#241811]/80 font-heading text-xs sm:text-sm tracking-widest uppercase text-umbrosia-goldLight">
-            <span aria-hidden="true">♛</span>
-            <span>18 · 19 · 20 December 2026</span>
-          </p>
+          <div class="mt-2 flex flex-wrap items-center justify-center sm:justify-start gap-2">
+            <p class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-umbrosia-gold/50 bg-[#241811]/80 font-heading text-xs sm:text-sm tracking-widest uppercase text-umbrosia-goldLight">
+              <span aria-hidden="true">♛</span>
+              <span>18 · 19 · 20 December 2026</span>
+            </p>
+            <a href="https://www.landsoflords.com/arm/org/86293" target="_blank" rel="noopener noreferrer"
+              class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-umbrosia-gold/50 bg-[#241811]/80 font-heading text-xs sm:text-sm tracking-widest uppercase text-umbrosia-goldLight hover:border-umbrosia-gold hover:text-white transition"
+              title="Open Rupea Alta on Lands of Lords">
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+              <span>Rupea Alta</span>
+            </a>
+          </div>
         </div>
       </div>
 
@@ -273,7 +281,7 @@
             <span>Grand Master Seal Active</span>
           </h2>
           <p class="text-sm text-umbrosia-ink/80">
-            Start from an <b>empty bracket</b>, then press <b>Fill in Roll Order</b> or <b>Fill by Random Draw</b> once all contenders are registered. Type the scores and press <b>Save score</b> (the higher score advances), or click ♛ to declare a victor &mdash; <b>click ♛ again to undo</b>. You can also <b>drag</b> a contender onto the next joust to advance them, and drag first-round contenders onto each other to swap places.
+            Start from an <b>empty bracket</b>, then press <b>Fill in Roll Order</b> or <b>Fill by Random Draw</b> once all contenders are registered &mdash; or <b>click an empty seat</b> to choose the contender yourself (click a seated contender to change or remove them). Type the scores and press <b>Save score</b> (the higher score advances), or click ♛ to declare a victor &mdash; <b>click ♛ again to undo</b>. You can also <b>drag</b> a contender onto the next joust to advance them, and drag first-round contenders onto each other to swap places.
           </p>
         </div>
 
@@ -493,6 +501,28 @@
   </div>
 
   <!-- ===================================================================== -->
+  <!-- MODALE: SCELTA DEL CONCORRENTE PER UN POSTO DEL TABELLONE (solo admin)  -->
+  <!-- ===================================================================== -->
+  <div id="seat-modal" onclick="if(event.target===this)closeSeatPicker()"
+    class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="parchment-panel rounded-2xl max-w-md w-full p-5 max-h-[85vh] flex flex-col">
+      <div class="flex items-start justify-between gap-3 mb-3">
+        <div class="min-w-0">
+          <h4 id="seat-modal-title" class="font-heading text-lg font-bold text-umbrosia-burgundy">Assign a Contender</h4>
+          <p id="seat-modal-sub" class="text-xs font-heading uppercase tracking-wider text-umbrosia-ink/75 break-words"></p>
+        </div>
+        <button onclick="closeSeatPicker()" aria-label="Close"
+          class="shrink-0 w-8 h-8 rounded-full bg-stone-300 text-stone-800 hover:bg-stone-400 transition font-heading">&times;</button>
+      </div>
+      <button id="seat-remove-btn" onclick="removeFromSeat()"
+        class="hidden mb-3 px-3 py-2 rounded-lg text-xs font-heading text-red-800 border border-red-800/40 hover:bg-red-100/70 transition">Remove from this seat</button>
+      <input id="seat-filter" type="search" placeholder="Search by name or house..." oninput="renderSeatPickerList()"
+        class="w-full px-3 py-2 mb-3 rounded-lg bg-[#fffaf0] border border-umbrosia-goldDark/70 text-sm font-body text-umbrosia-ink focus:outline-none focus:border-umbrosia-burgundy" />
+      <div id="seat-list" class="overflow-y-auto space-y-2 pr-1 flex-1 min-h-0"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
   <!-- LOGICA APPLICATIVA & INTEGRAZIONE FIREBASE REALTIME (FIRESTORE + AUTH) -->
   <!-- ===================================================================== -->
   <script type="module">
@@ -652,6 +682,25 @@ function hasDownstreamResults(b, r, m) {
 
 function bracketHasProgress(b) {
   return (b.rounds || []).some(rd => rd.some(m => !m.isBye && matchPlayed(m))) || matchPlayed(b.third);
+}
+// Assegna (id) o libera (id = null) un posto del primo turno; il risultato di quello scontro si azzera
+function setSeat(b, m, slot, id) {
+  const mt = b.rounds[0][m];
+  if (slot === 1) mt.p1 = id || null; else mt.p2 = id || null;
+  mt.winner = null; mt.s1 = null; mt.s2 = null;
+  rebuild(b);
+}
+
+function seatedIds(b) {
+  const set = new Set();
+  ((b.rounds && b.rounds[0]) || []).forEach(m => { if (m.p1) set.add(m.p1); if (m.p2) set.add(m.p2); });
+  return set;
+}
+
+// true se cambiare un posto di questo scontro cancellerebbe risultati
+function seatChangeLosesResults(b, m) {
+  const mt = b.rounds[0][m];
+  return (!mt.isBye && matchPlayed(mt)) || hasDownstreamResults(b, 0, m);
 }
 // ==LOGIC END==
 
@@ -883,6 +932,8 @@ window.generateBracketFromRoster = async function (randomize = false) {
   };
   if (bracketHasProgress(tournamentState.bracket)) {
     openConfirm("Redraw the Bracket", "Results have already been recorded. Filling the bracket again will clear them. Continue?", run);
+  } else if (seatedIds(tournamentState.bracket).size) {
+    openConfirm("Fill the Bracket", "This replaces the current seating with all registered contenders. Continue?", run);
   } else {
     await run();
   }
@@ -915,6 +966,107 @@ window.closeConfirmModal = function () {
   const modal = document.getElementById('confirm-modal');
   modal.classList.add('hidden'); modal.classList.remove('flex');
 };
+
+// =========================================================================
+// ASSEGNAZIONE MANUALE DEI POSTI (solo admin): clic su un posto del primo turno
+// =========================================================================
+let seatTarget = null; // { m, slot }
+
+window.openSeatPicker = function (m, slot) {
+  if (!isAdmin) return;
+  const b = tournamentState.bracket;
+  const match = b.rounds && b.rounds[0] && b.rounds[0][m];
+  if (!match) return;
+  seatTarget = { m, slot };
+  const cur = getParticipantById(slot === 1 ? match.p1 : match.p2);
+  document.getElementById('seat-modal-title').textContent = cur ? 'Change or Remove Contender' : 'Assign a Contender';
+  document.getElementById('seat-modal-sub').textContent =
+    `Joust ${m + 1} · ${slot === 1 ? 'top' : 'bottom'} seat` + (cur ? ` · now ${cur.name}` : '');
+  document.getElementById('seat-remove-btn').classList.toggle('hidden', !cur);
+  document.getElementById('seat-filter').value = '';
+  renderSeatPickerList();
+  const modal = document.getElementById('seat-modal');
+  modal.classList.remove('hidden'); modal.classList.add('flex');
+  if (!isMobileView()) setTimeout(() => document.getElementById('seat-filter').focus(), 50);
+};
+
+window.closeSeatPicker = function () {
+  const modal = document.getElementById('seat-modal');
+  if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+  seatTarget = null;
+};
+
+function renderSeatPickerList() {
+  const box = document.getElementById('seat-list');
+  if (!box) return;
+  const q = (document.getElementById('seat-filter').value || '').trim().toLowerCase();
+  const seated = seatedIds(tournamentState.bracket);
+  const all = tournamentState.participants;
+  const free = all.filter(p => !seated.has(p.id));
+  const shown = free.filter(p => !q || `${p.name} ${p.house}`.toLowerCase().includes(q));
+  let msg = '';
+  if (!all.length) msg = 'The Roll is empty. Register contenders first.';
+  else if (!free.length) msg = 'Every registered contender already has a seat.';
+  else if (!shown.length) msg = 'No contender matches your search.';
+  if (msg) {
+    box.innerHTML = `<p class="text-center font-body italic text-umbrosia-ink/70 py-6">${msg}</p>`;
+    return;
+  }
+  box.innerHTML = shown.map(p => `
+    <button type="button" onclick="assignSeat('${p.id}')"
+      class="w-full flex items-center gap-3 px-3 py-2 rounded-lg bg-[#fbf4e4]/90 border border-umbrosia-goldDark/50 hover:border-umbrosia-burgundy hover:bg-[#f7e3a6] transition text-left">
+      ${renderCrest(p, "w-8 h-9")}
+      <div class="min-w-0">
+        <div class="font-heading text-sm text-umbrosia-ink truncate">${escapeHtml(p.name)}</div>
+        <div class="text-[11px] text-umbrosia-burgundy/85 italic truncate">${escapeHtml(p.house)}</div>
+      </div>
+    </button>`).join('');
+}
+window.renderSeatPickerList = renderSeatPickerList;
+
+window.assignSeat = async function (id) {
+  if (!isAdmin || !seatTarget) return;
+  const { m, slot } = seatTarget;
+  const b = tournamentState.bracket;
+  const p = getParticipantById(id);
+  if (!b.rounds[0] || !b.rounds[0][m] || !p) return;
+  if (seatedIds(b).has(id)) { showToast(`${p.name} already has a seat.`, "error"); renderSeatPickerList(); return; }
+  const apply = async () => {
+    setSeat(tournamentState.bracket, m, slot, id);
+    await persistState();
+    closeSeatPicker();
+    showToast(`${p.name} seated in Joust ${m + 1}.`, "success");
+  };
+  if (seatChangeLosesResults(b, m)) {
+    closeSeatPicker();
+    openConfirm("Change Seat", "This joust already has results, or later jousts depend on it. They will be cleared. Continue?", apply);
+  } else {
+    await apply();
+  }
+};
+
+window.removeFromSeat = async function () {
+  if (!isAdmin || !seatTarget) return;
+  const { m, slot } = seatTarget;
+  const b = tournamentState.bracket;
+  const match = b.rounds[0] && b.rounds[0][m];
+  if (!match) return;
+  const p = getParticipantById(slot === 1 ? match.p1 : match.p2);
+  const apply = async () => {
+    setSeat(tournamentState.bracket, m, slot, null);
+    await persistState();
+    closeSeatPicker();
+    showToast(`${p ? p.name : 'Contender'} removed from the bracket. They stay on the Roll.`, "info");
+  };
+  if (seatChangeLosesResults(b, m)) {
+    closeSeatPicker();
+    openConfirm("Remove from Seat", "This joust already has results, or later jousts depend on it. They will be cleared. Continue?", apply);
+  } else {
+    await apply();
+  }
+};
+
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSeatPicker(); });
 
 window.confirmResetMatches = function () {
   if (!isAdmin) return;
@@ -1191,10 +1343,17 @@ function renderSlot(match, slotNo, r, m) {
   const dropAttrs = (isAdmin && r === 0) ? `data-drop-slot data-r="0" data-m="${m}" data-slot="${slotNo}"` : '';
 
   if (!p) {
+    const canSeat = isAdmin && r === 0;
+    const label = canSeat
+      ? (isBye ? 'Royal Bye · + assign opponent' : '+ Assign contender')
+      : (isBye ? 'Royal Bye (Auto-Advance)' : (r === 0 ? 'Empty seat' : 'Awaiting Victor...'));
+    const seatAttrs = canSeat
+      ? `onclick="openSeatPicker(${m},${slotNo})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSeatPicker(${m},${slotNo});}" role="button" tabindex="0" title="Choose which contender sits here"`
+      : '';
     return `
-      <div ${dropAttrs} class="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[#e6d3ab]/60 border border-dashed border-umbrosia-goldDark/40 text-umbrosia-ink/45 italic text-sm">
+      <div ${dropAttrs} ${seatAttrs} class="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[#e6d3ab]/60 border border-dashed border-umbrosia-goldDark/40 italic text-sm ${canSeat ? 'cursor-pointer text-umbrosia-burgundy/80 hover:bg-[#f3e2b8] hover:border-umbrosia-burgundy/60' : 'text-umbrosia-ink/45'}">
         <div class="w-8 h-9 shield-crest bg-stone-400/30 shrink-0"></div>
-        <span>${isBye ? 'Royal Bye (Auto-Advance)' : (r === 0 ? 'Empty seat' : 'Awaiting Victor...')}</span>
+        <span>${label}</span>
       </div>`;
   }
 
@@ -1202,6 +1361,7 @@ function renderSlot(match, slotNo, r, m) {
   const canPlay = isAdmin && !isBye && bothIn;
   const canDrag = isAdmin && (r === 0 || (bothIn && !match.auto));
   const dragAttrs = canDrag ? `draggable="true" data-drag-id="${p.id}" data-r="${r}" data-m="${m}" data-slot="${slotNo}"` : '';
+  const nameAttrs = (isAdmin && r === 0) ? `onclick="openSeatPicker(${m},${slotNo})" title="Click to change or remove this contender"` : '';
 
   let right = '';
   if (canPlay) {
@@ -1220,7 +1380,7 @@ function renderSlot(match, slotNo, r, m) {
     <div ${dropAttrs} class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg transition border
       ${isWinner ? 'bg-gradient-to-r from-[#f7e3a6] to-[#edd07c] border-umbrosia-burgundy ring-1 ring-umbrosia-burgundy font-bold' : 'bg-[#fbf4e4]/90 border-umbrosia-goldDark/50'}
       ${isElim ? 'opacity-50 grayscale' : ''}">
-      <div ${dragAttrs} class="flex items-center gap-2.5 min-w-0 flex-1 ${canDrag ? 'cursor-grab select-none' : ''}">
+      <div ${dragAttrs} ${nameAttrs} class="flex items-center gap-2.5 min-w-0 flex-1 ${canDrag ? 'cursor-grab select-none' : ''}">
         ${renderCrest(p, "w-8 h-9")}
         <div class="min-w-0">
           <div class="font-heading text-xs sm:text-sm text-umbrosia-ink truncate">${escapeHtml(p.name)}</div>
