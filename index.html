@@ -1863,6 +1863,42 @@ function renderMatchCard(match, r, m, label) {
     </div>`;
 }
 
+// Corona d'alloro dorata (icona del vincitore del torneo)
+function laurelWreathSvg() {
+  const cx = 50, cy = 52, R = 33;
+  const N = 8;
+  const leafPath = 'M0 0 C5 -3 6 -9 0 -15 C-6 -9 -5 -3 0 0 Z';
+  let leaves = '';
+  for (const side of [1, -1]) {
+    for (let i = 0; i < N; i++) {
+      const th = 0.32 + (i / (N - 1)) * 2.28;               // 0 = in basso, ~π = in alto
+      const x = cx + side * R * Math.sin(th);
+      const y = cy + R * Math.cos(th);
+      const tx = side * Math.cos(th), ty = -Math.sin(th);    // direzione di crescita lungo il ramo
+      const base = Math.atan2(ty, tx) * 180 / Math.PI + 90;
+      const k = 0.78 + 0.22 * Math.sin((i / (N - 1)) * Math.PI); // foglie più grandi a metà ramo
+      for (const tilt of [-42, 42]) {
+        leaves += `<path d="${leafPath}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(base + tilt).toFixed(1)}) scale(${k.toFixed(2)})"/>`;
+      }
+    }
+    // punta del ramo
+    const th = 2.72;
+    const x = cx + side * R * Math.sin(th), y = cy + R * Math.cos(th);
+    const base = Math.atan2(-Math.sin(th), side * Math.cos(th)) * 180 / Math.PI + 90;
+    leaves += `<path d="${leafPath}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${base.toFixed(1)}) scale(0.8)"/>`;
+  }
+  const a = (side, th) => `${(cx + side * R * Math.sin(th)).toFixed(1)} ${(cy + R * Math.cos(th)).toFixed(1)}`;
+  const stems = `<path d="M${a(1, 0.2)} A${R} ${R} 0 0 0 ${a(1, 2.6)}" /><path d="M${a(-1, 0.2)} A${R} ${R} 0 0 1 ${a(-1, 2.6)}" />`;
+  const bow = `<path d="M50 ${cy + R - 1} C42 ${cy + R + 6} 37 ${cy + R + 5} 36 ${cy + R + 11} C42 ${cy + R + 9} 47 ${cy + R + 4} 50 ${cy + R - 1} Z M50 ${cy + R - 1} C58 ${cy + R + 6} 63 ${cy + R + 5} 64 ${cy + R + 11} C58 ${cy + R + 9} 53 ${cy + R + 4} 50 ${cy + R - 1} Z"/><circle cx="50" cy="${cy + R - 1}" r="2.6"/>`;
+  return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Golden laurel wreath" class="w-full h-full drop-shadow-[0_2px_3px_rgba(80,50,0,0.45)]">
+    <defs><linearGradient id="laurelGold" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#fff0a8"/><stop offset="0.35" stop-color="#e9bf4a"/><stop offset="0.7" stop-color="#b8860b"/><stop offset="1" stop-color="#e2b441"/>
+    </linearGradient></defs>
+    <g fill="url(#laurelGold)" stroke="#7a5a0c" stroke-width="0.7" stroke-linejoin="round">${leaves}${bow}</g>
+    <g fill="none" stroke="#9a6f0f" stroke-width="1.6" stroke-linecap="round">${stems}</g>
+  </svg>`;
+}
+
 function podiumCard(place, p) {
   const cfg = {
     1: { title: "Champion", numeral: "I", empty: "The lists await their supreme victor...",
@@ -1876,9 +1912,12 @@ function podiumCard(place, p) {
          medal: 'bg-gradient-to-b from-amber-500 to-amber-800 text-amber-50 border border-amber-900', crest: "w-12 h-14", name: "text-base" }
   }[place];
   const dropAttr = (isAdmin && (place === 1 || place === 3)) ? `data-podium="${place}"` : '';
+  const badge = place === 1
+    ? `<div class="mx-auto mb-1 w-[72px] h-[72px] ${p ? '' : 'opacity-50 grayscale-[30%]'}">${laurelWreathSvg()}</div>`
+    : `<div class="${cfg.medal} w-8 h-8 text-sm rounded-full mx-auto mb-2 flex items-center justify-center font-display font-bold">${cfg.numeral}</div>`;
   return `
     <div ${dropAttr} class="parchment-card rounded-2xl ${place === 1 ? 'p-5' : 'p-3.5'} text-center ${cfg.box}">
-      <div class="${cfg.medal} ${place === 1 ? 'w-11 h-11 text-lg' : 'w-8 h-8 text-sm'} rounded-full mx-auto mb-2 flex items-center justify-center font-display font-bold">${cfg.numeral}</div>
+      ${badge}
       <span class="font-heading text-[11px] uppercase tracking-[0.2em] text-umbrosia-burgundy font-bold block mb-2">${cfg.title}</span>
       ${p ? `
         <div class="flex justify-center mb-2">${renderCrest(p, cfg.crest)}</div>
