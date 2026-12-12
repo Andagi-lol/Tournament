@@ -396,7 +396,15 @@
         <div>
           <div class="flex items-center justify-between gap-2 mb-1">
             <label for="log-text" class="block text-[11px] font-heading uppercase text-umbrosia-ink/75">Notice</label>
-            <div class="flex gap-1.5">
+            <div class="flex flex-wrap justify-end gap-1.5">
+              <button type="button" onclick="insertLogTag('b')" title="Bold (Ctrl+B): [B]text[/B]"
+                class="px-2.5 py-1 rounded border border-umbrosia-goldDark/70 bg-[#f3e2b8] text-umbrosia-burgundy text-[11px] font-heading font-black hover:bg-umbrosia-burgundy hover:text-umbrosia-goldLight transition">B</button>
+              <button type="button" onclick="insertLogTag('i')" title="Italic (Ctrl+I): [I]text[/I]"
+                class="px-2.5 py-1 rounded border border-umbrosia-goldDark/70 bg-[#f3e2b8] text-umbrosia-burgundy text-[11px] font-heading italic hover:bg-umbrosia-burgundy hover:text-umbrosia-goldLight transition">I</button>
+              <button type="button" onclick="insertLogTag('u')" title="Underline (Ctrl+U): [U]text[/U]"
+                class="px-2.5 py-1 rounded border border-umbrosia-goldDark/70 bg-[#f3e2b8] text-umbrosia-burgundy text-[11px] font-heading underline hover:bg-umbrosia-burgundy hover:text-umbrosia-goldLight transition">U</button>
+              <button type="button" onclick="insertLogTag('s')" title="Strikethrough: [S]text[/S]"
+                class="px-2.5 py-1 rounded border border-umbrosia-goldDark/70 bg-[#f3e2b8] text-umbrosia-burgundy text-[11px] font-heading line-through hover:bg-umbrosia-burgundy hover:text-umbrosia-goldLight transition">S</button>
               <button type="button" onclick="insertLogTag('url')" title="Insert a link: [URL=address]text[/URL]"
                 class="px-2.5 py-1 rounded border border-umbrosia-goldDark/70 bg-[#f3e2b8] text-umbrosia-burgundy text-[11px] font-heading hover:bg-umbrosia-burgundy hover:text-umbrosia-goldLight transition">Link</button>
               <button type="button" onclick="insertLogTag('img')" title="Insert an image: [IMG]address[/IMG]"
@@ -405,9 +413,9 @@
           </div>
           <textarea id="log-text" rows="3" maxlength="2000"
             placeholder="e.g. Sir Aldric defeats Lady Isolde 3–1 and advances to the semifinals."
-            onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();submitLogEntry();}"
+            onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();submitLogEntry();}else if((event.ctrlKey||event.metaKey)&&event.key.length===1&&'biu'.includes(event.key.toLowerCase())){event.preventDefault();insertLogTag(event.key.toLowerCase());}"
             class="w-full px-2.5 py-2 rounded bg-[#fffaf0] border border-umbrosia-goldDark/70 text-base text-umbrosia-ink focus:outline-none focus:border-umbrosia-burgundy"></textarea>
-          <p class="mt-1 text-[11px] text-umbrosia-ink/65 italic">Links: [URL=https://example.com]text[/URL] &middot; Images: [IMG]https://example.com/pic.png[/IMG] &middot; An image can be a link: [URL=https://example.com][IMG]https://example.com/pic.png[/IMG][/URL]</p>
+          <p class="mt-1 text-[11px] text-umbrosia-ink/65 italic">Style: [B]bold[/B] &middot; [I]italic[/I] &middot; [U]underline[/U] &middot; [S]strikethrough[/S] (they can be combined) &middot; Links: [URL=https://example.com]text[/URL] &middot; Images: [IMG]https://example.com/pic.png[/IMG] &middot; An image can be a link: [URL=https://example.com][IMG]https://example.com/pic.png[/IMG][/URL]</p>
         </div>
         <div class="flex justify-end gap-2">
           <button id="log-cancel-btn" onclick="cancelLogEdit()"
@@ -576,7 +584,7 @@
   <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, inMemoryPersistence, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-import { getFirestore, doc, setDoc, getDoc, deleteDoc, onSnapshot, collection, query, where, getCountFromServer, serverTimestamp, Timestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import { initializeFirestore, doc, setDoc, getDoc, deleteDoc, onSnapshot, collection, query, where, getCountFromServer, serverTimestamp, Timestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
 // =========================================================================
 // CONFIGURAZIONE  (incolla qui i dati del tuo progetto Firebase)
@@ -798,7 +806,7 @@ async function initBackend() {
     if (hasCustomConfig) {
       const app = initializeApp(CUSTOM_FIREBASE_CONFIG);
       auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, inMemoryPersistence] });
-      db = getFirestore(app);
+      db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
       tournamentDocRef = doc(db, 'tornei', 'alta_corona_umbrosiana');
       onAuthStateChanged(auth, (user) => {
         const ok = !!user && user.email === ADMIN_EMAIL;
@@ -1147,6 +1155,8 @@ let DRAW_TIME_SCALE = 1;        // 1 = durate normali (6,5 s di giri); valori mi
 const drawMs = x => Math.max(1, Math.round(x * DRAW_TIME_SCALE));
 let drawRef = null, lastDrawId = null, drawRunning = false, drawAbort = false;
 let drawCloseTimer = null, drawAnimToken = 0, drawBroadcastWarned = false;
+// false = la ruota scorre sempre. Con true, chi ha "riduci movimento" attivo (spesso sui telefoni) vede solo il risultato finale.
+const RESPECT_REDUCED_MOTION = false;
 
 const drawSleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -1253,7 +1263,7 @@ function playDrawOverlay(d) {
       resolve();
     };
 
-    const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const reduced = RESPECT_REDUCED_MOTION && !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     if (single || reduced) {
       reel.style.transform = `translateX(${-target}px)`;
       setTimeout(finish, single ? d.duration : drawMs(900));
@@ -1282,7 +1292,7 @@ function playDrawOverlay(d) {
 async function broadcastDraw(d) {
   if (useLocalFallback || !drawRef || !liveConfirmed) return;
   try {
-    await Promise.race([setDoc(drawRef, d), new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout' }), 6000))]);
+    await Promise.race([setDoc(drawRef, { ...d, ts: serverTimestamp() }), new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout' }), 6000))]);
   } catch (err) {
     console.warn("Live draw broadcast failed:", err);
     if (!drawBroadcastWarned) {
@@ -1395,15 +1405,33 @@ function validDraw(d) {
     Number.isFinite(d.m) && (d.slot === 1 || d.slot === 2) && Number.isFinite(d.duration);
 }
 
+// Età dell'evento secondo l'orologio del server (corretta con lo scarto misurato dalle presenze, se disponibile)
+function drawAgeMs(d, snap) {
+  try {
+    const t = snap.data({ serverTimestamps: 'estimate' }).ts;
+    if (t && typeof t.toMillis === 'function') return Date.now() + presenceOffset - t.toMillis();
+  } catch (e) { /* si usa l'orario del dispositivo dell'admin */ }
+  return Date.now() - (Number.isFinite(d.startedAt) ? d.startedAt : Date.now());
+}
+
 function setupDrawListener() {
   if (!db) return;
   drawRef = doc(db, 'tornei', DRAW_DOC_ID);
   let first = true;
   onSnapshot(drawRef, (snap) => {
+    const wasFirst = first;
+    first = false;
     const d = snap.exists() ? snap.data() : null;
-    if (first) { first = false; lastDrawId = (d && d.id) || null; return; }  // ignora ciò che c'era prima del collegamento
-    if (!d || snap.metadata.hasPendingWrites || !validDraw(d) || d.id === lastDrawId) return;
+    if (!d || snap.metadata.hasPendingWrites || !validDraw(d) || d.id === lastDrawId) {
+      if (wasFirst) lastDrawId = (d && d.id) || null;
+      return;
+    }
+    // All'apertura della pagina (o dopo una riconnessione) il documento può contenere un'estrazione già finita:
+    // si riproduce solo se è davvero in corso o appena terminata.
+    const age = drawAgeMs(d, snap);
+    const limit = wasFirst ? d.duration + 15000 : 120000;
     lastDrawId = d.id;
+    if (age > limit) return;
     playDrawOverlay({ ...d, duration: Math.min(15000, Math.max(200, d.duration)) });
   }, (err) => console.warn("Live draw channel unavailable:", err && err.code || err));
 }
@@ -1415,9 +1443,9 @@ function setupDrawListener() {
 const PRESENCE_COLLECTION = 'presenze';
 const PRESENCE_BEAT_MS = 60000;
 const PRESENCE_WINDOW_MS = 150000;   // un battito vale 2,5 minuti
-const VIEWER_POLL_MS = 20000;
-const PUBLIC_VIEWER_COUNT = false;   // true = il contatore lo vedono tutti (richiede lettura pubblica nelle regole)
-let presenceRef = null, presenceBroken = false, presenceOffset = 0;
+const VIEWER_POLL_MS = 30000;
+const PUBLIC_VIEWER_COUNT = true;    // true = il contatore lo vedono tutti (richiede la regola "presenze" in Firestore)
+let presenceRef = null, presenceBroken = false, presenceOffset = 0, presenceOffsetKnown = false;
 let lastViewerCount = null, lastViewerErr = null;
 
 function getPresenceId() {
@@ -1434,7 +1462,8 @@ function viewerPillVisible() { return !!db && !useLocalFallback && (isAdmin || P
 function updateViewerPill() {
   const pill = document.getElementById('viewer-pill');
   if (!pill) return;
-  const show = viewerPillVisible();
+  // i visitatori vedono il contatore solo quando c'è un numero; l'admin vede anche "n/a" per accorgersi dei problemi
+  const show = viewerPillVisible() && (isAdmin || lastViewerCount != null);
   pill.classList.toggle('hidden', !show);
   pill.classList.toggle('inline-flex', show);
   if (!show) return;
@@ -1444,7 +1473,7 @@ function updateViewerPill() {
     pill.title = lastViewerErr ? 'Viewer counter unavailable: check the Firestore rule for "presenze"' : 'Counting viewers...';
   } else {
     c.textContent = String(lastViewerCount);
-    pill.title = 'People on this page right now (updated every 20 seconds)';
+    pill.title = 'People on this page right now (updated every 30 seconds)';
   }
 }
 
@@ -1457,13 +1486,13 @@ async function presenceBeat() {
     console.warn("Presence heartbeat failed:", err && err.code || err);
     return;
   }
-  if (viewerPillVisible()) {
+  if (viewerPillVisible() && !presenceOffsetKnown) {
     // scarto tra l'orologio di questo dispositivo e quello del server (serve a contare correttamente)
     try {
       const now = Date.now();
       const s = await getDoc(presenceRef);
       const t = s.exists() ? s.data().t : null;
-      if (t && typeof t.toMillis === 'function') presenceOffset = t.toMillis() - now;
+      if (t && typeof t.toMillis === 'function') { presenceOffset = t.toMillis() - now; presenceOffsetKnown = true; }
     } catch (e) { /* senza lettura resta 0 */ }
   }
 }
@@ -2243,10 +2272,16 @@ const LOG_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
 // Testo del log: prima si fa l'escape di TUTTO l'HTML, poi si convertono solo i tag
 //   [URL=indirizzo]testo[/URL]   [URL]indirizzo[/URL]   [IMG]indirizzo[/IMG]
 // Sono ammessi solo indirizzi http(s); qualsiasi altro schema (javascript:, data:...) resta testo normale.
+// Come sanitizeUrl, ma scarta anche indirizzi con [ o ] (mai ammessi dentro un attributo HTML)
+function safeLogUrl(u) {
+  const url = sanitizeUrl(u);
+  return url && !/[\[\]]/.test(url) ? url : '';
+}
+
 function renderLogText(raw) {
   let t = escapeHtml(raw);
   t = t.replace(/\[IMG\](\S+?)\[\/IMG\]/gi, (m, u) => {
-    const url = sanitizeUrl(u);
+    const url = safeLogUrl(u);
     return url
       ? `<img src="${url}" alt="" loading="lazy" referrerpolicy="no-referrer" class="max-w-full max-h-80 rounded-lg border border-umbrosia-goldDark/60 my-1 inline-block align-top" onerror="this.replaceWith(document.createTextNode('[image unavailable]'))">`
       : m;
@@ -2254,12 +2289,26 @@ function renderLogText(raw) {
   const link = (url, label) =>
     `<a href="${url}" target="_blank" rel="noopener noreferrer nofollow" class="text-umbrosia-burgundy underline hover:text-umbrosia-goldDark break-all">${label}</a>`;
   t = t.replace(/\[URL=(?:&quot;|&#039;)?([^\]\s]+?)(?:&quot;|&#039;)?\]([\s\S]*?)\[\/URL\]/gi, (m, u, label) => {
-    const url = sanitizeUrl(u);
+    const url = safeLogUrl(u);
     return url ? link(url, label.trim() || url) : m;
   });
   t = t.replace(/\[URL\](\S+?)\[\/URL\]/gi, (m, u) => {
-    const url = sanitizeUrl(u);
+    const url = safeLogUrl(u);
     return url ? link(url, url) : m;
+  });
+
+  // Stile: [B] grassetto, [I] corsivo, [U] sottolineato, [S] barrato. Si possono combinare e annidare.
+  // Il testo è già stato "escapato": qui si inseriscono solo questi quattro tag fissi.
+  const styles = [
+    ['B', '<strong class="font-bold">', '</strong>'],
+    ['I', '<em class="italic">', '</em>'],
+    ['U', '<span class="underline">', '</span>'],
+    ['S', '<s class="line-through">', '</s>']
+  ];
+  styles.forEach(([tag, open, close]) => {
+    const re = new RegExp('\\[' + tag + '\\]([\\s\\S]*?)\\[\\/' + tag + '\\]', 'gi');
+    let prev;
+    do { prev = t; t = t.replace(re, open + '$1' + close); } while (t !== prev);
   });
   return t;
 }
@@ -2269,6 +2318,18 @@ window.insertLogTag = function (kind) {
   if (!ta) return;
   const a = ta.selectionStart, b = ta.selectionEnd;
   const sel = ta.value.slice(a, b);
+
+  const styleTag = { b: 'B', i: 'I', u: 'U', s: 'S' }[kind];
+  if (styleTag) {
+    const open = `[${styleTag}]`, close = `[/${styleTag}]`;
+    ta.setRangeText(open + sel + close, a, b, 'end');
+    ta.focus();
+    // con testo selezionato resta selezionato (si possono sovrapporre più stili); senza, il cursore va tra i tag
+    if (sel) ta.setSelectionRange(a + open.length, a + open.length + sel.length);
+    else ta.setSelectionRange(a + open.length, a + open.length);
+    return;
+  }
+
   const ins = kind === 'url' ? `[URL=https://]${sel || 'Link text'}[/URL]` : `[IMG]https://[/IMG]`;
   ta.setRangeText(ins, a, b, 'end');
   ta.focus();
