@@ -175,6 +175,14 @@
     /* Drag & drop admin */
     [draggable="true"] { -webkit-user-drag: element; }
     .dragging { opacity: 0.45; }
+
+    /* Estrazione live: tessere della "ruota" di ritratti */
+    .draw-tile { width: 112px; flex: none; padding: 0 6px; }
+    .draw-card { transition: transform .45s ease, box-shadow .45s ease, opacity .5s ease, filter .5s ease; }
+    .draw-done .draw-tile:not(.win) .draw-card { opacity: .3; filter: grayscale(.7); }
+    .draw-tile.win .draw-card { transform: scale(1.1); box-shadow: 0 0 0 2px #e6c25a, 0 0 34px 8px rgba(230,194,90,.55); }
+    @keyframes drawPop { 0% { transform: scale(.92); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+    .draw-reveal { animation: drawPop .55s ease-out both; }
     .drop-ok { outline: 2px dashed #6e141a; outline-offset: 2px; background-color: rgba(200,155,60,0.22) !important; }
 
     /* Telefono: 16px nei campi per evitare lo zoom automatico di iOS al focus */
@@ -198,6 +206,11 @@
 
       <!-- Pulsanti Controllo Araldo (Admin) -->
       <div class="flex items-center gap-2">
+        <span id="viewer-pill" class="hidden items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-heading bg-[#261a13] text-umbrosia-goldLight border border-umbrosia-gold/40" title="People on this page right now">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span id="viewer-count">–</span><span class="hidden sm:inline">watching</span>
+        </span>
+
         <span id="admin-badge" class="hidden items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-heading bg-umbrosia-burgundy text-umbrosia-goldLight border border-umbrosia-gold">
           <svg class="w-3 h-3 text-umbrosia-goldLight" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
           Grand Master Mode
@@ -281,7 +294,7 @@
             <span>Grand Master Seal Active</span>
           </h2>
           <p class="text-sm text-umbrosia-ink/80">
-            Start from an <b>empty bracket</b>, then press <b>Fill in Roll Order</b> or <b>Fill by Random Draw</b> once all contenders are registered &mdash; or <b>click an empty seat</b> to choose the contender yourself (click a seated contender to change or remove them). Type the scores and press <b>Save score</b> (the higher score advances), or click ♛ to declare a victor &mdash; <b>click ♛ again to undo</b>. You can also <b>drag</b> a contender onto the next joust to advance them, and drag first-round contenders onto each other to swap places.
+            Start from an <b>empty bracket</b>, then press <b>Fill in Roll Order</b> or <b>Fill by Random Draw</b> once all contenders are registered &mdash; or <b>click an empty seat</b> to choose the contender yourself (click a seated contender to change or remove them). Press <b>Live Draw</b> to draw the remaining contenders into the empty seats one by one, with an animation that everyone watching sees live. Type the scores and press <b>Save score</b> (the higher score advances), or click ♛ to declare a victor &mdash; <b>click ♛ again to undo</b>. You can also <b>drag</b> a contender onto the next joust to advance them, and drag first-round contenders onto each other to swap places.
           </p>
         </div>
 
@@ -309,6 +322,12 @@
           <button onclick="generateBracketFromRoster(true)" class="btn-heraldic px-4 py-2.5 sm:py-2 rounded-lg text-xs sm:text-sm flex items-center justify-center gap-1.5 w-full sm:w-auto" title="Fill the bracket with all registered contenders, drawn at random">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
             Fill by Random Draw
+          </button>
+
+          <button onclick="startLiveDraw()" id="btn-live-draw" title="Draw the remaining contenders into the empty seats one by one, live for everyone watching"
+            class="btn-gold px-4 py-2.5 sm:py-2 rounded-lg text-xs sm:text-sm flex items-center justify-center gap-1.5 w-full sm:w-auto">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm3.5 4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7 7a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM12 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM15.5 7a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM8.5 14a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>
+            Live Draw
           </button>
 
           <button onclick="confirmResetMatches()" class="w-full sm:w-auto px-3.5 py-2.5 sm:py-2 rounded-lg text-xs sm:text-sm font-heading bg-stone-800 text-amber-200 border border-amber-700/60 hover:bg-stone-700 transition">
@@ -516,9 +535,38 @@
       </div>
       <button id="seat-remove-btn" onclick="removeFromSeat()"
         class="hidden mb-3 px-3 py-2 rounded-lg text-xs font-heading text-red-800 border border-red-800/40 hover:bg-red-100/70 transition">Remove from this seat</button>
+      <button id="seat-draw-btn" onclick="drawForSeat()"
+        class="mb-3 btn-gold px-3 py-2 rounded-lg text-xs flex items-center justify-center gap-2">Draw at random for this seat (live)</button>
       <input id="seat-filter" type="search" placeholder="Search by name or house..." oninput="renderSeatPickerList()"
         class="w-full px-3 py-2 mb-3 rounded-lg bg-[#fffaf0] border border-umbrosia-goldDark/70 text-sm font-body text-umbrosia-ink focus:outline-none focus:border-umbrosia-burgundy" />
       <div id="seat-list" class="overflow-y-auto space-y-2 pr-1 flex-1 min-h-0"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- ESTRAZIONE LIVE: la vedono tutti i visitatori connessi                  -->
+  <!-- ===================================================================== -->
+  <div id="draw-overlay" class="fixed inset-0 z-[45] hidden items-center justify-center p-3 sm:p-6 bg-black/90 backdrop-blur-sm">
+    <div class="w-full max-w-4xl text-center">
+      <p class="font-heading text-[11px] sm:text-sm tracking-[0.35em] uppercase text-umbrosia-gold/80">The Royal Draw</p>
+      <h3 id="draw-seat" class="font-display text-xl sm:text-3xl font-bold text-umbrosia-goldLight mt-1 mb-4"></h3>
+      <div id="draw-window" class="relative overflow-hidden rounded-2xl border-2 border-umbrosia-gold/70 bg-[#1a110b] py-6" style="box-shadow:0 0 40px rgba(200,155,60,0.25)">
+        <div id="draw-reel" class="flex will-change-transform"></div>
+        <div class="pointer-events-none absolute inset-y-0 left-0 w-1/4 bg-gradient-to-r from-[#1a110b] to-transparent"></div>
+        <div class="pointer-events-none absolute inset-y-0 right-0 w-1/4 bg-gradient-to-l from-[#1a110b] to-transparent"></div>
+        <div class="pointer-events-none absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-umbrosia-gold/70"></div>
+        <div class="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2" style="width:0;height:0;border-left:10px solid transparent;border-right:10px solid transparent;border-top:14px solid #c9a24a"></div>
+        <div class="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2" style="width:0;height:0;border-left:10px solid transparent;border-right:10px solid transparent;border-bottom:14px solid #c9a24a"></div>
+      </div>
+      <div id="draw-result" class="mt-5 min-h-[6.5rem] opacity-0">
+        <p id="draw-winner-name" class="font-display text-2xl sm:text-4xl font-black text-umbrosia-goldLight break-words"></p>
+        <p id="draw-winner-house" class="font-body italic text-base sm:text-xl text-umbrosia-gold mt-1"></p>
+        <p id="draw-winner-seat" class="font-heading text-xs sm:text-sm uppercase tracking-widest text-umbrosia-goldLight/70 mt-2"></p>
+      </div>
+      <div class="mt-4 flex justify-center gap-3">
+        <button id="draw-stop-btn" onclick="stopLiveDraw()" class="hidden btn-heraldic px-4 py-2 rounded-lg text-xs">Stop after this draw</button>
+        <button onclick="closeDrawOverlay()" class="px-4 py-2 rounded-lg font-heading text-xs bg-stone-700 text-stone-100 hover:bg-stone-600 transition">Close</button>
+      </div>
     </div>
   </div>
 
@@ -528,7 +576,7 @@
   <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, inMemoryPersistence, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import { getFirestore, doc, setDoc, getDoc, deleteDoc, onSnapshot, collection, query, where, getCountFromServer, serverTimestamp, Timestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
 // =========================================================================
 // CONFIGURAZIONE  (incolla qui i dati del tuo progetto Firebase)
@@ -702,6 +750,21 @@ function seatChangeLosesResults(b, m) {
   const mt = b.rounds[0][m];
   return (!mt.isBye && matchPlayed(mt)) || hasDownstreamResults(b, 0, m);
 }
+// Prossimo posto da estrarre: prima i posti in alto di ogni scontro, poi quelli in basso
+// (così i bye restano distribuiti come nel riempimento automatico)
+function nextDrawSeat(b) {
+  const r0 = (b.rounds && b.rounds[0]) || [];
+  let i = r0.findIndex(m => !m.p1 && !m.p2);
+  if (i !== -1) return { m: i, slot: 1 };
+  i = r0.findIndex(m => m.p1 && !m.p2);
+  if (i !== -1) return { m: i, slot: 2 };
+  return null;
+}
+
+// Posti necessari a un tabellone con k concorrenti (potenza di 2)
+function seatsNeeded(k) {
+  return Math.max(2, Math.pow(2, Math.ceil(Math.log2(Math.max(k, 2)))));
+}
 // ==LOGIC END==
 
 function normalizeTournamentState(raw) {
@@ -745,6 +808,8 @@ async function initBackend() {
       dot.className = "w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse";
       label.textContent = "Connecting to the Royal Chronicles...";
       setupRealtimeListener();
+      setupDrawListener();
+      startPresence();
       setTimeout(() => {
         if (!liveConfirmed) {
           dot.className = "w-2.5 h-2.5 rounded-full bg-red-500";
@@ -983,6 +1048,8 @@ window.openSeatPicker = function (m, slot) {
   document.getElementById('seat-modal-sub').textContent =
     `Joust ${m + 1} · ${slot === 1 ? 'top' : 'bottom'} seat` + (cur ? ` · now ${cur.name}` : '');
   document.getElementById('seat-remove-btn').classList.toggle('hidden', !cur);
+  const hasFree = tournamentState.participants.some(x => !seatedIds(b).has(x.id));
+  document.getElementById('seat-draw-btn').classList.toggle('hidden', !hasFree);
   document.getElementById('seat-filter').value = '';
   renderSeatPickerList();
   const modal = document.getElementById('seat-modal');
@@ -1067,6 +1134,365 @@ window.removeFromSeat = async function () {
 };
 
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSeatPicker(); });
+
+// =========================================================================
+// ESTRAZIONE LIVE
+// L'admin sceglie a caso il vincitore, scrive l'evento in tornei/estrazione_live e tutti i
+// client connessi fanno scorrere gli stessi ritratti fino a fermarsi sullo stesso concorrente.
+// Il posto viene assegnato nel tabellone solo a fine animazione, così nessuno anticipa il risultato.
+// =========================================================================
+const DRAW_DOC_ID = 'estrazione_live';
+const DRAW_TILE = 112;          // larghezza di una tessera (px), come .draw-tile
+let DRAW_TIME_SCALE = 1;        // 1 = durate normali (6,5 s di giri); valori minori accelerano
+const drawMs = x => Math.max(1, Math.round(x * DRAW_TIME_SCALE));
+let drawRef = null, lastDrawId = null, drawRunning = false, drawAbort = false;
+let drawCloseTimer = null, drawAnimToken = 0, drawBroadcastWarned = false;
+
+const drawSleep = ms => new Promise(r => setTimeout(r, ms));
+
+function drawRandInt(n) {
+  if (n <= 1) return 0;
+  if (window.crypto && window.crypto.getRandomValues) {
+    const a = new Uint32Array(1);
+    const lim = Math.floor(0x100000000 / n) * n;
+    let x;
+    do { window.crypto.getRandomValues(a); x = a[0]; } while (x >= lim);
+    return x % n;
+  }
+  return Math.floor(Math.random() * n);
+}
+
+function drawShuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = drawRandInt(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function drawHash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+function drawSeatText(m, slot) { return `Joust ${m + 1} · ${slot === 1 ? 'top' : 'bottom'} seat`; }
+function drawDuration(n) { return drawMs(n <= 1 ? 1500 : n === 2 ? 4500 : 6500); }
+
+function drawTileHtml(p) {
+  return `<div class="draw-tile"><div class="draw-card rounded-xl bg-[#fbf4e4] border border-umbrosia-goldDark/60 px-2 py-2.5 flex flex-col items-center gap-1.5">
+    ${renderCrest(p, "w-14 h-16")}
+    <div class="w-full text-center">
+      <div class="font-heading text-[11px] text-umbrosia-ink truncate">${escapeHtml(p.name)}</div>
+      <div class="text-[10px] text-umbrosia-burgundy/85 italic truncate">${escapeHtml(p.house)}</div>
+    </div></div></div>`;
+}
+
+window.closeDrawOverlay = function () {
+  clearTimeout(drawCloseTimer);
+  const overlay = document.getElementById('draw-overlay');
+  if (overlay) { overlay.classList.add('hidden'); overlay.classList.remove('flex'); }
+};
+
+window.stopLiveDraw = function () {
+  if (!isAdmin || !drawRunning) return;
+  drawAbort = true;
+  document.getElementById('draw-stop-btn').classList.add('hidden');
+  showToast("The draw will stop after this extraction.", "info");
+};
+
+// Mostra l'animazione; la promessa si risolve quando la ruota si è fermata e il vincitore è rivelato
+function playDrawOverlay(d) {
+  return new Promise((resolve) => {
+    const token = ++drawAnimToken;
+    clearTimeout(drawCloseTimer);
+    const overlay = document.getElementById('draw-overlay');
+    const reel = document.getElementById('draw-reel');
+    const win = document.getElementById('draw-window');
+    const resultEl = document.getElementById('draw-result');
+    const nameEl = document.getElementById('draw-winner-name');
+    const houseEl = document.getElementById('draw-winner-house');
+    const seatEl = document.getElementById('draw-winner-seat');
+    const fallback = { id: '?', name: 'A Contender', house: '', crestUrl: '' };
+    const pOf = id => getParticipantById(id) || fallback;
+
+    const pool = d.pool, n = pool.length;
+    const single = n === 1;
+    const winnerIdx = Math.max(0, pool.indexOf(d.winner));
+    const cycles = Math.max(2, Math.ceil(40 / n));
+    const W = single ? 0 : cycles * n + winnerIdx;   // posizione della tessera vincente
+    const total = single ? 1 : W + 10;
+    let html = '';
+    for (let i = 0; i < total; i++) html += drawTileHtml(pOf(pool[i % n]));
+
+    reel.className = 'flex will-change-transform';
+    reel.style.transform = 'translateX(0px)';
+    reel.innerHTML = html;
+    document.getElementById('draw-seat').textContent = drawSeatText(d.m, d.slot);
+    resultEl.className = 'mt-5 min-h-[6.5rem] opacity-0 transition-opacity duration-300';
+    nameEl.textContent = ''; houseEl.textContent = ''; seatEl.textContent = '';
+    document.getElementById('draw-stop-btn').classList.toggle('hidden', !(isAdmin && drawRunning));
+    overlay.classList.remove('hidden'); overlay.classList.add('flex');
+
+    const winW = win.clientWidth || 600;
+    // l'arresto cade un po' di lato rispetto al centro (uguale per tutti: dipende solo dall'id)
+    const jitter = single ? 0 : ((drawHash(d.id) % 61) - 30) / 100 * DRAW_TILE;
+    const target = W * DRAW_TILE + DRAW_TILE / 2 - winW / 2 + jitter;
+    const winner = pOf(d.winner);
+
+    const finish = () => {
+      if (token !== drawAnimToken) { resolve(); return; }
+      reel.classList.add('draw-done');
+      if (reel.children[W]) reel.children[W].classList.add('win');
+      nameEl.textContent = winner.name;
+      houseEl.textContent = winner.house || '';
+      seatEl.textContent = `takes ${drawSeatText(d.m, d.slot)}`;
+      resultEl.className = 'mt-5 min-h-[6.5rem] opacity-100 draw-reveal';
+      drawCloseTimer = setTimeout(window.closeDrawOverlay, drawMs(6000));
+      resolve();
+    };
+
+    const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (single || reduced) {
+      reel.style.transform = `translateX(${-target}px)`;
+      setTimeout(finish, single ? d.duration : drawMs(900));
+      return;
+    }
+
+    const t0 = performance.now();
+    let lastIdx = -1;
+    const frame = () => {
+      if (token !== drawAnimToken) { resolve(); return; }
+      const t = Math.min(1, (performance.now() - t0) / d.duration);
+      const x = target * (1 - Math.pow(1 - t, 5));          // decelerazione dolce fino all'arresto
+      reel.style.transform = `translateX(${-x}px)`;
+      const idx = Math.floor((x + winW / 2) / DRAW_TILE);    // tessera sotto l'indicatore
+      if (t < 1 && idx !== lastIdx) {
+        lastIdx = idx;
+        nameEl.textContent = pOf(pool[idx % n]).name;
+        resultEl.className = 'mt-5 min-h-[6.5rem] opacity-60';
+      }
+      if (t < 1) requestAnimationFrame(frame); else finish();
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
+async function broadcastDraw(d) {
+  if (useLocalFallback || !drawRef || !liveConfirmed) return;
+  try {
+    await Promise.race([setDoc(drawRef, d), new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout' }), 6000))]);
+  } catch (err) {
+    console.warn("Live draw broadcast failed:", err);
+    if (!drawBroadcastWarned) {
+      drawBroadcastWarned = true;
+      showToast(`Live broadcast failed (${err.code || 'error'}): the draw runs on your screen only. Check the Firestore rules.`, "error");
+    }
+  }
+}
+
+// Un'estrazione: sceglie il vincitore, lo trasmette, anima, e solo alla fine assegna il posto
+async function runDrawStep(seat, poolIds) {
+  const winner = poolIds[drawRandInt(poolIds.length)];
+  const d = {
+    id: 'd_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    m: seat.m, slot: seat.slot,
+    pool: drawShuffle(poolIds), winner,
+    duration: drawDuration(poolIds.length),
+    startedAt: Date.now()
+  };
+  lastDrawId = d.id;               // il mio stesso evento non va riprodotto due volte
+  broadcastDraw(d);
+  await playDrawOverlay(d);
+  const b = tournamentState.bracket;
+  if (seatedIds(b).has(winner) || !b.rounds[0] || !b.rounds[0][seat.m]) {
+    showToast("The seating changed during the draw: result not applied.", "error");
+    return false;
+  }
+  setSeat(b, seat.m, seat.slot, winner);
+  await persistState();
+  return lastSaveOk;
+}
+
+function drawPoolFor(b) {
+  const seated = seatedIds(b);
+  return tournamentState.participants.filter(p => !seated.has(p.id)).map(p => p.id);
+}
+
+// Estrazione per un singolo posto, dal selettore
+window.drawForSeat = async function () {
+  if (!isAdmin || !seatTarget || drawRunning) return;
+  const { m, slot } = seatTarget;
+  const b = tournamentState.bracket;
+  if (!b.rounds[0] || !b.rounds[0][m]) return;
+  const pool = drawPoolFor(b);
+  if (!pool.length) { showToast("Every contender already has a seat.", "info"); return; }
+  const go = async () => {
+    drawRunning = true; drawAbort = false;
+    try { await runDrawStep({ m, slot }, pool); }
+    finally { drawRunning = false; }
+  };
+  closeSeatPicker();
+  if (seatChangeLosesResults(b, m)) {
+    openConfirm("Draw for this Seat", "This joust already has results, or later jousts depend on it. They will be cleared. Continue?", go);
+  } else {
+    await go();
+  }
+};
+
+// Estrazione di tutti i posti rimasti, uno alla volta, in diretta per tutti
+window.startLiveDraw = function () {
+  if (!isAdmin) return;
+  if (drawRunning) { showToast("A draw is already in progress.", "info"); return; }
+  const parts = tournamentState.participants;
+  if (parts.length < 2) { showToast("Add at least 2 contenders first.", "error"); return; }
+  if (!drawPoolFor(tournamentState.bracket).length) { showToast("Every contender already has a seat.", "info"); return; }
+
+  const begin = async () => {
+    const need = seatsNeeded(parts.length);
+    const have = ((tournamentState.bracket.rounds[0] || []).length) * 2;
+    if (need !== have) {
+      if (seatedIds(tournamentState.bracket).size === 0) {
+        tournamentState.bracket = createEmptyBracket(need);
+        await persistState();
+        if (!lastSaveOk) return;
+        showToast(`Bracket resized to ${need} seats for ${parts.length} contenders.`, "info");
+      } else {
+        showToast(`The bracket has ${have} seats but ${parts.length} contenders need ${need}. Create an empty bracket with ${need} seats first.`, "error");
+        return;
+      }
+    }
+    drawRunning = true; drawAbort = false;
+    try {
+      while (!drawAbort) {
+        const b = tournamentState.bracket;
+        const pool = drawPoolFor(b);
+        if (!pool.length) break;
+        const seat = nextDrawSeat(b);
+        if (!seat) { showToast("No empty seats left.", "info"); break; }
+        const ok = await runDrawStep(seat, pool);
+        if (!ok) break;
+        if (drawAbort) break;
+        if (drawPoolFor(tournamentState.bracket).length) await drawSleep(drawMs(3000));
+      }
+      if (!drawPoolFor(tournamentState.bracket).length) showToast("All contenders are seated. May the best lance win!", "success");
+      else if (drawAbort) showToast("Draw stopped. Seats left empty can be drawn or assigned later.", "info");
+    } finally {
+      drawRunning = false;
+    }
+  };
+
+  openConfirm("Start Live Draw",
+    `The ${drawPoolFor(tournamentState.bracket).length} unseated contender(s) will be drawn into the empty seats one by one, live for everyone watching. Continue?`,
+    begin);
+};
+
+// Canale live: tutti i client ricevono gli eventi di estrazione
+function validDraw(d) {
+  return d && typeof d.id === 'string' && Array.isArray(d.pool) && d.pool.length >= 1 && d.pool.length <= 500 &&
+    d.pool.every(x => typeof x === 'string') && typeof d.winner === 'string' && d.pool.includes(d.winner) &&
+    Number.isFinite(d.m) && (d.slot === 1 || d.slot === 2) && Number.isFinite(d.duration);
+}
+
+function setupDrawListener() {
+  if (!db) return;
+  drawRef = doc(db, 'tornei', DRAW_DOC_ID);
+  let first = true;
+  onSnapshot(drawRef, (snap) => {
+    const d = snap.exists() ? snap.data() : null;
+    if (first) { first = false; lastDrawId = (d && d.id) || null; return; }  // ignora ciò che c'era prima del collegamento
+    if (!d || snap.metadata.hasPendingWrites || !validDraw(d) || d.id === lastDrawId) return;
+    lastDrawId = d.id;
+    playDrawOverlay({ ...d, duration: Math.min(15000, Math.max(200, d.duration)) });
+  }, (err) => console.warn("Live draw channel unavailable:", err && err.code || err));
+}
+
+// =========================================================================
+// SPETTATORI IN TEMPO REALE
+// Ogni visitatore scrive un "battito" ogni minuto in presenze/<id>; chi può leggere conta i battiti recenti.
+// =========================================================================
+const PRESENCE_COLLECTION = 'presenze';
+const PRESENCE_BEAT_MS = 60000;
+const PRESENCE_WINDOW_MS = 150000;   // un battito vale 2,5 minuti
+const VIEWER_POLL_MS = 20000;
+const PUBLIC_VIEWER_COUNT = false;   // true = il contatore lo vedono tutti (richiede lettura pubblica nelle regole)
+let presenceRef = null, presenceBroken = false, presenceOffset = 0;
+let lastViewerCount = null, lastViewerErr = null;
+
+function getPresenceId() {
+  const fresh = () => 'v_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  try {
+    let v = localStorage.getItem('umbrosia_viewer_id');
+    if (!v) { v = fresh(); localStorage.setItem('umbrosia_viewer_id', v); }
+    return v;
+  } catch (e) { return fresh(); }
+}
+
+function viewerPillVisible() { return !!db && !useLocalFallback && (isAdmin || PUBLIC_VIEWER_COUNT); }
+
+function updateViewerPill() {
+  const pill = document.getElementById('viewer-pill');
+  if (!pill) return;
+  const show = viewerPillVisible();
+  pill.classList.toggle('hidden', !show);
+  pill.classList.toggle('inline-flex', show);
+  if (!show) return;
+  const c = document.getElementById('viewer-count');
+  if (lastViewerCount == null) {
+    c.textContent = lastViewerErr ? 'n/a' : '–';
+    pill.title = lastViewerErr ? 'Viewer counter unavailable: check the Firestore rule for "presenze"' : 'Counting viewers...';
+  } else {
+    c.textContent = String(lastViewerCount);
+    pill.title = 'People on this page right now (updated every 20 seconds)';
+  }
+}
+
+async function presenceBeat() {
+  if (!presenceRef || presenceBroken || document.visibilityState === 'hidden') return;
+  try {
+    await setDoc(presenceRef, { t: serverTimestamp() });
+  } catch (err) {
+    if (err && err.code === 'permission-denied') presenceBroken = true;
+    console.warn("Presence heartbeat failed:", err && err.code || err);
+    return;
+  }
+  if (viewerPillVisible()) {
+    // scarto tra l'orologio di questo dispositivo e quello del server (serve a contare correttamente)
+    try {
+      const now = Date.now();
+      const s = await getDoc(presenceRef);
+      const t = s.exists() ? s.data().t : null;
+      if (t && typeof t.toMillis === 'function') presenceOffset = t.toMillis() - now;
+    } catch (e) { /* senza lettura resta 0 */ }
+  }
+}
+
+async function refreshViewerCount() {
+  if (!viewerPillVisible()) { updateViewerPill(); return; }
+  try {
+    const cutoff = Timestamp.fromMillis(Date.now() + presenceOffset - PRESENCE_WINDOW_MS);
+    const q = query(collection(db, PRESENCE_COLLECTION), where('t', '>=', cutoff));
+    const snap = await getCountFromServer(q);
+    lastViewerCount = snap.data().count; lastViewerErr = null;
+  } catch (err) {
+    lastViewerCount = null; lastViewerErr = (err && err.code) || 'error';
+    console.warn("Viewer count failed:", lastViewerErr);
+  }
+  updateViewerPill();
+}
+
+function startPresence() {
+  if (!db) return;
+  presenceRef = doc(db, PRESENCE_COLLECTION, getPresenceId());
+  presenceBeat().then(refreshViewerCount);
+  setInterval(presenceBeat, PRESENCE_BEAT_MS);
+  setInterval(refreshViewerCount, VIEWER_POLL_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') { presenceBeat(); refreshViewerCount(); }
+  });
+  window.addEventListener('pagehide', () => { try { if (!presenceBroken) deleteDoc(presenceRef); } catch (e) {} });
+}
 
 window.confirmResetMatches = function () {
   if (!isAdmin) return;
@@ -1312,6 +1738,8 @@ function setAdminState(active) {
   document.getElementById('btn-logout').classList.toggle('hidden', !active);
   document.getElementById('admin-toolbar').classList.toggle('hidden', !active);
   document.getElementById('roster-admin-actions').classList.toggle('hidden', !active);
+  updateViewerPill();
+  if (viewerPillVisible()) refreshViewerCount();
   renderAll();
 }
 
