@@ -206,6 +206,12 @@
 
       <!-- Pulsanti Controllo Araldo (Admin) -->
       <div class="flex items-center gap-2">
+        <button id="btn-sound" onclick="toggleSound()" type="button" aria-pressed="true" title="Sound on (click to mute)"
+          class="w-8 h-7 rounded-lg flex items-center justify-center bg-[#261a13] text-umbrosia-goldLight border border-umbrosia-gold/40 hover:border-umbrosia-gold transition">
+          <svg id="sound-icon-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H3v6h3l5 4V5z"/><path stroke-linecap="round" d="M15.5 8.5a5 5 0 010 7M18.5 6a9 9 0 010 12"/></svg>
+          <svg id="sound-icon-off" class="hidden w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H3v6h3l5 4V5z"/><path stroke-linecap="round" d="M16 9l5 6M21 9l-5 6"/></svg>
+        </button>
+
         <span id="viewer-pill" class="hidden items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-heading bg-[#261a13] text-umbrosia-goldLight border border-umbrosia-gold/40" title="People on this page right now">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
           <span id="viewer-count">–</span><span class="hidden sm:inline">watching</span>
@@ -558,6 +564,7 @@
     <div class="w-full max-w-4xl text-center">
       <p class="font-heading text-[11px] sm:text-sm tracking-[0.35em] uppercase text-umbrosia-gold/80">The Royal Draw</p>
       <h3 id="draw-seat" class="font-display text-xl sm:text-3xl font-bold text-umbrosia-goldLight mt-1 mb-4"></h3>
+      <p id="draw-sound-hint" class="hidden -mt-2 mb-3 text-[11px] font-heading uppercase tracking-widest text-umbrosia-goldLight/60">Tap anywhere to enable sound</p>
       <div id="draw-window" class="relative overflow-hidden rounded-2xl border-2 border-umbrosia-gold/70 bg-[#1a110b] py-6" style="box-shadow:0 0 40px rgba(200,155,60,0.25)">
         <div id="draw-reel" class="flex will-change-transform"></div>
         <div class="pointer-events-none absolute inset-y-0 left-0 w-1/4 bg-gradient-to-r from-[#1a110b] to-transparent"></div>
@@ -772,6 +779,25 @@ function nextDrawSeat(b) {
 // Posti necessari a un tabellone con k concorrenti (potenza di 2)
 function seatsNeeded(k) {
   return Math.max(2, Math.pow(2, Math.ceil(Math.log2(Math.max(k, 2)))));
+}
+// Confronta due tabelloni: 'win' = dichiarato un vincitore, 'score' = cambiato un punteggio, null = niente.
+// Contano solo gli scontri con gli stessi due concorrenti: cambi di posti, bye o turni nuovi non fanno suono.
+function scoreChangeKind(a, b) {
+  const list = (br) => {
+    const out = [];
+    ((br && br.rounds) || []).forEach((rd, r) => rd.forEach((m, i) => out.push([r + ':' + i, m])));
+    if (br && br.third) out.push(['third', br.third]);
+    return out;
+  };
+  const old = new Map(list(a));
+  let kind = null;
+  for (const [key, m] of list(b)) {
+    const o = old.get(key);
+    if (!o || m.isBye || m.auto || !m.p1 || !m.p2 || o.p1 !== m.p1 || o.p2 !== m.p2) continue;
+    if (m.winner && m.winner !== o.winner) return 'win';
+    if ((m.s1 !== o.s1 || m.s2 !== o.s2) && (m.s1 != null || m.s2 != null)) kind = 'score';
+  }
+  return kind;
 }
 // ==LOGIC END==
 
@@ -1244,6 +1270,8 @@ function playDrawOverlay(d) {
     nameEl.textContent = ''; houseEl.textContent = ''; seatEl.textContent = '';
     document.getElementById('draw-stop-btn').classList.toggle('hidden', !(isAdmin && drawRunning));
     overlay.classList.remove('hidden'); overlay.classList.add('flex');
+    updateDrawSoundHint();
+    sfxDrawStart();
 
     const winW = win.clientWidth || 600;
     // l'arresto cade un po' di lato rispetto al centro (uguale per tutti: dipende solo dall'id)
@@ -1259,6 +1287,7 @@ function playDrawOverlay(d) {
       houseEl.textContent = winner.house || '';
       seatEl.textContent = `takes ${drawSeatText(d.m, d.slot)}`;
       resultEl.className = 'mt-5 min-h-[6.5rem] opacity-100 draw-reveal';
+      sfxReveal();
       drawCloseTimer = setTimeout(window.closeDrawOverlay, drawMs(6000));
       resolve();
     };
@@ -1280,6 +1309,7 @@ function playDrawOverlay(d) {
       const idx = Math.floor((x + winW / 2) / DRAW_TILE);    // tessera sotto l'indicatore
       if (t < 1 && idx !== lastIdx) {
         lastIdx = idx;
+        sfxTick();
         nameEl.textContent = pOf(pool[idx % n]).name;
         resultEl.className = 'mt-5 min-h-[6.5rem] opacity-60';
       }
@@ -1442,7 +1472,7 @@ function setupDrawListener() {
 // =========================================================================
 const PRESENCE_COLLECTION = 'presenze';
 const PRESENCE_BEAT_MS = 60000;
-const PRESENCE_WINDOW_MS = 150000;   // un battito vale 2,5 minuti
+const PRESENCE_WINDOW_MS = 180000;   // un battito vale 3 minuti (margine per i timer rallentati delle schede in background)
 const VIEWER_POLL_MS = 30000;
 const PUBLIC_VIEWER_COUNT = true;    // true = il contatore lo vedono tutti (richiede la regola "presenze" in Firestore)
 let presenceRef = null, presenceBroken = false, presenceOffset = 0, presenceOffsetKnown = false;
@@ -1478,7 +1508,8 @@ function updateViewerPill() {
 }
 
 async function presenceBeat() {
-  if (!presenceRef || presenceBroken || document.visibilityState === 'hidden') return;
+  // Si batte anche a scheda in background: finché la pagina è aperta, la persona conta come presente
+  if (!presenceRef || presenceBroken) return;
   try {
     await setDoc(presenceRef, { t: serverTimestamp() });
   } catch (err) {
@@ -1520,7 +1551,119 @@ function startPresence() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') { presenceBeat(); refreshViewerCount(); }
   });
+  // ripresa dopo sospensione del computer, ritorno della rete o recupero dalla cache del browser
+  ['focus', 'online', 'pageshow'].forEach(ev => window.addEventListener(ev, () => { presenceBeat(); }));
   window.addEventListener('pagehide', () => { try { if (!presenceBroken) deleteDoc(presenceRef); } catch (e) {} });
+}
+
+// =========================================================================
+// SUONI (generati nel browser, nessun file audio)
+// I browser permettono l'audio solo dopo un clic o un tocco: finché non c'è, i suoni restano muti.
+// =========================================================================
+let audioCtx = null, masterGain = null;
+let soundOn = true;
+try { soundOn = localStorage.getItem('umbrosia_sound') !== 'off'; } catch (e) {}
+let SOUND_BASELINE_GRACE_MS = 2500;   // dopo il caricamento non si suona per i risultati già presenti
+let soundBaselineJson = null, soundBaselineAt = 0, lastTickAt = 0;
+
+function audioReady() { return soundOn && !!audioCtx && audioCtx.state === 'running'; }
+
+function updateDrawSoundHint() {
+  const el = document.getElementById('draw-sound-hint');
+  if (el) el.classList.toggle('hidden', !soundOn || audioReady());
+}
+
+function unlockAudio() {
+  if (!soundOn) return;
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try {
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.7;
+      masterGain.connect(audioCtx.destination);
+    } catch (e) { audioCtx = null; return; }
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume().then(updateDrawSoundHint).catch(() => {});
+  updateDrawSoundHint();
+}
+['click', 'touchend', 'keydown'].forEach(ev => window.addEventListener(ev, unlockAudio, { passive: true }));
+
+function syncSoundButton() {
+  const b = document.getElementById('btn-sound');
+  if (!b) return;
+  b.setAttribute('aria-pressed', String(soundOn));
+  b.title = soundOn ? 'Sound on (click to mute)' : 'Sound off (click to enable)';
+  document.getElementById('sound-icon-on').classList.toggle('hidden', !soundOn);
+  document.getElementById('sound-icon-off').classList.toggle('hidden', soundOn);
+}
+
+window.toggleSound = function () {
+  soundOn = !soundOn;
+  try { localStorage.setItem('umbrosia_sound', soundOn ? 'on' : 'off'); } catch (e) {}
+  syncSoundButton();
+  if (soundOn) {
+    unlockAudio();
+    if (audioCtx) audioCtx.resume().then(() => { if (audioReady()) sfxScore(); }).catch(() => {});
+  }
+  updateDrawSoundHint();
+};
+
+function tone(freq, delay, dur, opts) {
+  if (!audioReady()) return;
+  const o = opts || {};
+  const t0 = audioCtx.currentTime + delay;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = o.type || 'sine';
+  osc.frequency.setValueAtTime(freq, t0);
+  if (o.slideTo) osc.frequency.exponentialRampToValueAtTime(o.slideTo, t0 + dur);
+  const peak = o.gain == null ? 0.2 : o.gain;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(peak, t0 + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(g); g.connect(masterGain);
+  osc.start(t0); osc.stop(t0 + dur + 0.03);
+}
+
+// "tic" della ruota: uno per ogni ritratto che passa sotto l'indicatore
+function sfxTick() {
+  if (!audioReady()) return;
+  const now = performance.now();
+  if (now - lastTickAt < 24) return;      // a velocità alta i tic si fonderebbero: se ne salta qualcuno
+  lastTickAt = now;
+  tone(1250 + Math.random() * 250, 0, 0.035, { type: 'triangle', gain: 0.11 });
+}
+function sfxDrawStart() {                  // due colpi di tamburo
+  tone(120, 0, 0.35, { gain: 0.55, slideTo: 50 });
+  tone(95, 0.22, 0.4, { gain: 0.5, slideTo: 42 });
+}
+function sfxReveal() {                     // fanfara della rivelazione
+  const chord = [523.25, 659.25, 783.99, 1046.5];
+  chord.forEach((f, i) => tone(f, i * 0.11, 0.45, { type: 'triangle', gain: 0.2 }));
+  chord.forEach(f => tone(f, 0.5, 1.2, { type: 'sine', gain: 0.1 }));
+  tone(2093, 0.5, 0.9, { type: 'sine', gain: 0.04 });
+}
+function sfxScore() {                      // punteggio aggiornato: due note brillanti
+  tone(880, 0, 0.2, { type: 'triangle', gain: 0.2 });
+  tone(1174.66, 0.09, 0.28, { type: 'triangle', gain: 0.2 });
+}
+function sfxWin() {                        // vincitore dichiarato: breve scala ascendente
+  [659.25, 783.99, 987.77, 1318.51].forEach((f, i) => tone(f, i * 0.08, 0.32, { type: 'triangle', gain: 0.2 }));
+  tone(1318.51, 0.34, 0.7, { type: 'sine', gain: 0.1 });
+}
+
+// Chiamata a ogni render: se un risultato è cambiato rispetto al render precedente, fa il suono (per tutti i client)
+function checkScoreSounds() {
+  const json = JSON.stringify(tournamentState.bracket);
+  if (soundBaselineJson === null) { soundBaselineJson = json; soundBaselineAt = Date.now(); return; }
+  if (json === soundBaselineJson) return;
+  const prev = JSON.parse(soundBaselineJson);
+  soundBaselineJson = json;
+  if (Date.now() - soundBaselineAt < SOUND_BASELINE_GRACE_MS) return;   // caricamento iniziale (cache, poi server)
+  const kind = scoreChangeKind(prev, tournamentState.bracket);
+  if (kind === 'win') sfxWin(); else if (kind === 'score') sfxScore();
 }
 
 window.confirmResetMatches = function () {
@@ -2410,6 +2553,7 @@ function renderLog() {
 
 function renderAll() {
   if (!dataLoaded) { renderLoading(); return; }
+  checkScoreSounds();
   renderBracket();
   renderRoster();
   renderLog();
@@ -2433,6 +2577,7 @@ window.addEventListener('DOMContentLoaded', () => {
   if (ROYAL_EMBLEM_URL && ROYAL_EMBLEM_URL.trim() !== "") {
     document.getElementById('royal-emblem-img').src = ROYAL_EMBLEM_URL.trim();
   }
+  syncSoundButton();
   updateLogClock();
   setInterval(updateLogClock, 1000);
   resetLogComposer();
