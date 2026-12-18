@@ -611,6 +611,7 @@
     <div id="music-bar" class="flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-full bg-[#241811]/95 border border-umbrosia-gold/50 text-umbrosia-goldLight shadow-lg max-w-full">
       <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>
       <span id="music-title" class="text-xs font-heading truncate max-w-[9rem] sm:max-w-[16rem]">Live music</span>
+      <span id="music-ad-note" class="hidden text-[11px] font-heading text-amber-300 whitespace-nowrap" title="Guess based on the player's timing: it may be wrong"></span>
       <button id="music-listen-btn" onclick="musicListen()" class="hidden px-2.5 py-1 rounded-full text-[11px] font-heading bg-umbrosia-burgundy text-umbrosia-goldLight border border-umbrosia-gold animate-pulse">Tap to listen</button>
       <button id="music-mute-btn" onclick="toggleMusicMute()" type="button" title="Mute music"
         class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-white/10 transition shrink-0">
@@ -1934,6 +1935,31 @@ function musicDriftCheck() {
   } catch (e) {}
 }
 setInterval(musicDriftCheck, 15000);
+
+// Indicatore informativo (solo una stima): se il player sta riproducendo ma è molto indietro rispetto al punto
+// atteso, probabilmente sta passando uno spot; durata e posizione riportate in quel momento sono quelle dello spot.
+// L'IFrame API non dice se c'è uno spot, quindi può sbagliare in entrambi i sensi.
+function musicAdCheck() {
+  const el = document.getElementById('music-ad-note');
+  if (!el) return;
+  let msg = '';
+  try {
+    if (musicDoc && musicDoc.status === 'playing' && musicDoc.source !== 'stream' && ytReady && ytPlayer && !musicIsMine() && !musicEnded && !musicBroken && ytPlayer.getPlayerState() === 1) {
+      const cur = ytPlayer.getCurrentTime(), dur = ytPlayer.getDuration();
+      const exp = expectedMusicPos(musicDoc, serverNowMs());
+      if (dur > 0 && dur <= 180 && exp - cur > 5 && dur - cur > 0.5) msg = 'Ad? ~' + Math.ceil(dur - cur) + 's left';
+    }
+  } catch (e) {}
+  el.textContent = msg;
+  el.classList.toggle('hidden', !msg);
+  // Durante uno spot (stimato) il player si mostra, così chi ascolta può premere il suo "Salta" nativo; poi si nasconde.
+  // Resta visibile ancora per 3 secondi dopo l'ultimo rilevamento, per evitare sfarfallii.
+  if (msg) musicAdShownUntil = Date.now() + 3000;
+  const host = document.getElementById('music-player-host');
+  if (host && !MUSIC_PLAYER_VISIBLE) host.className = Date.now() < musicAdShownUntil ? 'music-host-visible' : 'music-host-hidden';
+}
+let musicAdShownUntil = 0;
+setInterval(musicAdCheck, 1000);
 
 function updateMusicWidget() {
   const widget = document.getElementById('music-widget');
