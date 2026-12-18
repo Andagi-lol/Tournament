@@ -312,14 +312,8 @@
 
         <div class="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
           <div class="flex items-center justify-between md:justify-start gap-1.5 px-2 py-1 rounded-lg border border-umbrosia-goldDark/60 bg-[#fffaf0]/70 w-full md:w-auto">
-            <label for="empty-size" class="font-heading text-[11px] uppercase text-umbrosia-ink/75">Seats</label>
-            <select id="empty-size" class="px-1.5 py-1 rounded bg-[#fffaf0] border border-umbrosia-goldDark/70 text-sm font-heading text-umbrosia-ink focus:outline-none focus:border-umbrosia-burgundy">
-              <option value="4">4</option>
-              <option value="8" selected>8</option>
-              <option value="16">16</option>
-              <option value="32">32</option>
-              <option value="64">64</option>
-            </select>
+            <label for="empty-size" class="font-heading text-[11px] uppercase text-umbrosia-ink/75">Contenders</label>
+            <input id="empty-size" type="number" inputmode="numeric" min="2" max="128" step="1" value="8" title="Any number from 2 to 128: the bracket gets the next power of two in slots and the extra ones become automatic byes" class="w-16 px-1.5 py-1 rounded bg-[#fffaf0] border border-umbrosia-goldDark/70 text-sm font-heading text-umbrosia-ink focus:outline-none focus:border-umbrosia-burgundy" />
             <button onclick="createEmptyBracketFromUI()" title="Create an empty bracket (the Roll of Contenders is kept)"
               class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-heading bg-stone-800 text-amber-200 border border-amber-700/60 hover:bg-stone-700 transition">
               Empty Bracket
@@ -616,6 +610,7 @@
       <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>
       <span id="music-title" class="text-xs font-heading truncate max-w-[9rem] sm:max-w-[16rem]">Live music</span>
       <span id="music-ad-note" class="hidden text-[11px] font-heading text-amber-300 whitespace-nowrap" title="Guess based on the player's timing: it may be wrong"></span>
+      <span id="music-conn-note" class="hidden text-[11px] font-heading text-sky-300 whitespace-nowrap"></span>
       <button id="music-listen-btn" onclick="musicListen()" class="hidden px-2.5 py-1 rounded-full text-[11px] font-heading bg-umbrosia-burgundy text-umbrosia-goldLight border border-umbrosia-gold animate-pulse">Tap to listen</button>
       <button id="music-mute-btn" onclick="toggleMusicMute()" type="button" title="Mute music"
         class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-white/10 transition shrink-0">
@@ -1125,12 +1120,13 @@ window.generateBracketFromRoster = async function (randomize = false) {
 
 window.createEmptyBracketFromUI = function () {
   if (!isAdmin) return;
-  const size = parseInt(document.getElementById('empty-size')?.value, 10) || 8;
+  const size = Math.min(128, Math.max(2, parseInt(document.getElementById('empty-size')?.value, 10) || 8));
+  const slots = seatsNeeded(size), byes = slots - size;
   const run = async () => {
     tournamentState.bracket = createEmptyBracket(size);
     await persistState();
     switchTab('bracket');
-    showToast(`Empty bracket with ${size} seats created. Fill it once all contenders are registered.`, "success");
+    showToast(byes ? `Empty bracket for ${size} contenders: ${slots} seats, ${byes} of them will be byes. Fill it once all contenders are registered.` : `Empty bracket with ${size} seats created. Fill it once all contenders are registered.`, "success");
   };
   if (bracketHasProgress(tournamentState.bracket)) {
     openConfirm("Empty the Bracket", "This clears all pairings and results. The Roll of Contenders is kept. Continue?", run);
@@ -2162,9 +2158,10 @@ async function hostAnswer(id, v) {
   if (old) { try { old.pc.close(); } catch (e) {} }
   const pc = new RTCPeerConnection(RTC_ICE);
   hostPeers.set(id, { pc, oid: v.oid });
+  pc.onconnectionstatechange = hostCountUpdate;
   try {
-    hostDest.stream.getAudioTracks().forEach((t) => pc.addTrack(t, hostDest.stream));
     await pc.setRemoteDescription({ type: 'offer', sdp: v.offer.sdp });
+    hostDest.stream.getAudioTracks().forEach((t) => pc.addTrack(t, hostDest.stream));
     await pc.setLocalDescription(await pc.createAnswer());
     await waitIce(pc);
     await setDoc(doc(db, RTC_COLLECTION, id), { answer: { type: 'answer', sdp: pc.localDescription.sdp }, aoid: v.oid }, { merge: true });
@@ -2174,6 +2171,13 @@ async function hostAnswer(id, v) {
     const cur = hostPeers.get(id);
     if (cur && cur.pc === pc) hostPeers.delete(id);
   }
+}
+
+function hostCountUpdate() {
+  if (!musicDoc || musicDoc.source !== 'stream' || musicDoc.status === 'stopped') return;
+  let n = 0;
+  hostPeers.forEach((p) => { if (p.pc.connectionState === 'connected') n++; });
+  setMusicAdminStatus('Streaming from this PC - ' + n + ' listening. Keep this page open.');
 }
 
 function hostAudioStop() { if (hostAudio) { try { hostAudio.pause(); } catch (e) {} } }
@@ -2223,6 +2227,13 @@ async function hostTogglePause() {
 }
 
 // ---- lato ascoltatore ----
+function setRtcStatus(t) {
+  const el = document.getElementById('music-conn-note');
+  if (!el) return;
+  el.textContent = t || '';
+  el.classList.toggle('hidden', !t);
+}
+
 function rtcListenerStop(silent) {
   const had = !!(rtcSidNow || rtcPc);
   clearTimeout(rtcRetryTimer);
@@ -2248,6 +2259,7 @@ function rtcListenerStart(d, fresh, force) {
   if (++rtcAttempts > 6) return;
   rtcListenerStop(true);
   rtcSidNow = d.sid;
+  setRtcStatus('Connecting...');
   if (!rtcAudio) {
     rtcAudio = document.createElement('audio');
     rtcAudio.autoplay = true;
@@ -2270,8 +2282,9 @@ function rtcListenerStart(d, fresh, force) {
   };
   pc.onconnectionstatechange = () => {
     if (pc !== rtcPc) return;
-    if (pc.connectionState === 'failed') rtcRetry(pc, 500);
-    else if (pc.connectionState === 'disconnected') rtcRetry(pc, 6000);
+    if (pc.connectionState === 'connected') setRtcStatus('');
+    else if (pc.connectionState === 'failed') { setRtcStatus('Network blocked the connection'); rtcRetry(pc, 500); }
+    else if (pc.connectionState === 'disconnected') { setRtcStatus('Reconnecting...'); rtcRetry(pc, 6000); }
     updateMusicWidget();
   };
   (async () => {
@@ -2281,6 +2294,7 @@ function rtcListenerStart(d, fresh, force) {
       if (pc !== rtcPc) return;
       await setDoc(myRef, { sid: d.sid, oid, offer: { type: 'offer', sdp: pc.localDescription.sdp }, t: serverTimestamp() });
       if (pc !== rtcPc) return;
+      setRtcStatus('Waiting for the host...');
       rtcUnsub = onSnapshot(myRef, (snap) => {
         const v = snap.exists() ? snap.data() : null;
         if (!v || pc !== rtcPc || v.aoid !== oid || !validSdp(v.answer, 'answer') || pc.signalingState !== 'have-local-offer') return;
@@ -2289,6 +2303,7 @@ function rtcListenerStart(d, fresh, force) {
       rtcRetry(pc, 12000);                      // se entro 12 s non è collegato, riprova
     } catch (e) {
       console.warn("RTC offer failed:", e && e.code || e);
+      setRtcStatus(e && e.code === 'permission-denied' ? 'Blocked by Firestore rules (musica_rtc)' : 'Could not reach the host');
       if (pc === rtcPc) rtcRetry(pc, 8000);
     }
   })();
