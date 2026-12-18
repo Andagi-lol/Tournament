@@ -981,6 +981,7 @@ function setupRealtimeListener() {
 let lastSaveOk = true;
 
 async function persistState() {
+  pruneResultLog();
   tournamentState.updatedAt = Date.now();
   lastSaveOk = true;
   if (!useLocalFallback && tournamentDocRef && !liveConfirmed) {
@@ -1045,7 +1046,8 @@ function syncInputsToMemory() {
       id: p.id,
       name: n ? (n.value.trim() || `Contender ${i + 1}`) : p.name,
       house: h ? (h.value.trim() || "Free House") : p.house,
-      crestUrl: c ? c.value.trim() : p.crestUrl
+      crestUrl: c ? c.value.trim() : p.crestUrl,
+      ...(p.pending ? { pending: true } : {})
     };
   });
 }
@@ -1056,11 +1058,35 @@ window.addContender = async function () {
   const n = tournamentState.participants.length + 1;
   tournamentState.participants.push({
     id: "p_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 5),
-    name: `Contender #${n}`, house: "Noble House of Umbrosia", crestUrl: ""
+    name: `Contender #${n}`, house: "Noble House of Umbrosia", crestUrl: "", pending: true
   });
   await persistState();
   showToast(`Contender #${n} added. Fill the bracket when all registrations are in.`, "success");
 };
+
+// ---- Annunci automatici nel Log degli Araldi ----
+function addAutoLog(text, extra) {
+  const log = Array.isArray(tournamentState.log) ? [...tournamentState.log] : [];
+  log.push({ id: "l_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 5), ts: Date.now(), text, ...extra });
+  tournamentState.log = log;
+}
+const logName = (n) => `[B]${String(n || '').replace(/[\[\]]/g, '')}[/B]`;
+
+// Un concorrente aggiunto di recente viene annunciato quando ha un nome vero (non "Contender #n")
+function announceNewContenders() {
+  const placeholder = (n) => /^Contender\s*#?\d+$/i.test(String(n || '').trim());
+  const ready = tournamentState.participants.filter(p => p.pending && !placeholder(p.name));
+  if (!ready.length) return 0;
+  const names = ready.map(p => logName(p.name));
+  const who = names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+  addAutoLog(`${who} ${ready.length === 1 ? 'has' : 'have'} signed up for the tournament!`, { auto: 'join' });
+  tournamentState.participants = tournamentState.participants.map(p => {
+    if (!p.pending || placeholder(p.name)) return p;
+    const { pending, ...rest } = p;
+    return rest;
+  });
+  return ready.length;
+}
 
 window.removeContender = async function (id) {
   if (!isAdmin) return;
@@ -1100,8 +1126,9 @@ window.removeContender = async function (id) {
 window.saveRosterChanges = async function () {
   if (!isAdmin) return;
   syncInputsToMemory();
+  const announced = announceNewContenders();
   await persistState();
-  showToast("Royal Roll updated across all chronicles!", "success");
+  showToast(announced ? "Royal Roll updated, and the new contenders are announced in the Heralds' Log." : "Royal Roll updated across all chronicles!", "success");
 };
 
 window.generateBracketFromRoster = async function (randomize = false) {
@@ -1109,6 +1136,7 @@ window.generateBracketFromRoster = async function (randomize = false) {
   syncInputsToMemory();
   if (tournamentState.participants.length < 2) { showToast("Add at least 2 contenders first.", "error"); return; }
   const run = async () => {
+    announceNewContenders();
     const list = [...tournamentState.participants];
     if (randomize) {
       for (let i = list.length - 1; i > 0; i--) {
@@ -2372,6 +2400,7 @@ window.advanceWinner = async function (r, m, id, fromDrag = false) {
     if (undo) { mt.winner = null; mt.s1 = null; mt.s2 = null; }
     else mt.winner = id;
     rebuild(tournamentState.bracket);
+    if (!undo) logMatchResult(r, m);
     await persistState();
     if (undo) showToast("Result undone: the joust is open again.", "info");
     else announce(id, r);
@@ -2407,10 +2436,48 @@ window.saveScore = async function (r, m) {
     match.winner = match.s1 > match.s2 ? match.p1 : match.p2;
   }
   rebuild(tournamentState.bracket);
+  if (match.winner) logMatchResult(r, m);
   await persistState();
   if (match.winner) announce(match.winner, r);
   else showToast("Score saved.", "success");
 };
+
+// Un solo annuncio per scontro: se il vincitore è lo stesso (es. punteggio corretto) si aggiorna il testo
+function logMatchResult(r, m) {
+  const mt = getMatch(r, m);
+  if (!mt || !mt.winner || mt.isBye || mt.auto) return;
+  const winner = getParticipantById(mt.winner);
+  const loser = getParticipantById(mt.winner === mt.p1 ? mt.p2 : mt.p1);
+  if (!winner || !loser) return;
+  const ws = mt.winner === mt.p1 ? mt.s1 : mt.s2, ls = mt.winner === mt.p1 ? mt.s2 : mt.s1;
+  const score = Number.isFinite(ws) && Number.isFinite(ls) ? ` ${ws}\u2013${ls}` : '';
+  const rounds = tournamentState.bracket.rounds, last = rounds.length - 1;
+  let text;
+  if (r === -1) text = `${logName(winner.name)} defeated ${logName(loser.name)}${score} and takes third place!`;
+  else if (r === last) text = `${logName(winner.name)} defeated ${logName(loser.name)}${score} in the Grand Final and is proclaimed Champion of the Tournament!`;
+  else {
+    const t = getRoundMetadata(r + 1, rounds.length).title;
+    text = `${logName(winner.name)} defeated ${logName(loser.name)}${score} and advances to ${/^Round \d+$/.test(t) ? '' : 'the '}${t}!`;
+  }
+  const key = `${r}:${m}`;
+  const log = Array.isArray(tournamentState.log) ? [...tournamentState.log] : [];
+  const i = log.findIndex(e => e.auto === 'result' && e.key === key && e.w === mt.winner);
+  if (i >= 0) log[i] = { ...log[i], text };
+  else log.push({ id: "l_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 5), ts: Date.now(), text, auto: 'result', key, w: mt.winner });
+  tournamentState.log = log;
+}
+
+// Rimuove dal log gli annunci automatici di risultati che non valgono più (risultato annullato, cambiato o azzerato)
+function pruneResultLog() {
+  const log = tournamentState.log;
+  if (!Array.isArray(log) || !log.some(e => e && e.auto === 'result')) return;
+  tournamentState.log = log.filter(e => {
+    if (!e || e.auto !== 'result') return true;
+    const [r, m] = String(e.key).split(':').map(Number);
+    const mt = getMatch(r, m);
+    return !!(mt && mt.winner && mt.winner === e.w);
+  });
+}
 
 function announce(id, r) {
   const p = getParticipantById(id);
@@ -3079,7 +3146,9 @@ window.submitLogEntry = async function () {
   if (editing) {
     const i = log.findIndex(e => e.id === editing);
     if (i === -1) { showToast("That notice no longer exists.", "error"); resetLogComposer(); return; }
-    log[i] = { ...log[i], ts, text };
+    const upd = { ...log[i], ts, text };
+    ['auto', 'key', 'w'].forEach(k => delete upd[k]);   // un annuncio modificato a mano non viene più aggiornato dal sistema
+    log[i] = upd;
   } else {
     log.push({ id: "l_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 5), ts, text });
   }
