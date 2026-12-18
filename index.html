@@ -1075,8 +1075,20 @@ window.removeContender = async function (id) {
       if (m.p2 === id) m.p2 = null;
     });
     rebuild(bb);
+    // Se tutti i concorrenti rimasti sono seduti, non ci sono risultati e il tabellone ha più posti del necessario
+    // (es. salta un intero scontro del primo turno), lo si ricompone nella misura giusta, senza buchi.
+    const total = tournamentState.participants.length;
+    let reshaped = 0;
+    if (total >= 2 && !bracketHasProgress(bb) && drawPoolFor(bb).length === 0 && bb.rounds[0].length * 2 > seatsNeeded(total)) {
+      const order = [];
+      bb.rounds[0].forEach(m => { if (m.p1) order.push(m.p1); if (m.p2) order.push(m.p2); });
+      const nb = createEmptyBracket(seatsNeeded(total));
+      order.forEach(sid => { const sd = nextDrawSeat(nb); if (sd) setSeat(nb, sd.m, sd.slot, sid); });
+      tournamentState.bracket = nb;
+      reshaped = nb.rounds[0].length * 2;
+    }
     await persistState();
-    showToast(seated ? "Contender removed: their seat is now empty." : "Contender removed.", "info");
+    showToast(reshaped ? `Contender removed: the bracket now has ${reshaped} seats.` : (seated ? "Contender removed: their seat is now empty." : "Contender removed."), "info");
   };
   if (seated && bracketHasProgress(b)) {
     openConfirm("Remove Contender", "This contender is already in the bracket. Their seat will be emptied and the results that depended on them will be cleared. Continue?", run);
@@ -2635,17 +2647,17 @@ function renderSlot(match, slotNo, r, m) {
   }
 
   return `
-    <div ${dropAttrs} class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg transition border
+    <div ${dropAttrs} class="flex items-center justify-between gap-x-2 gap-y-1.5 ${canPlay ? 'flex-wrap' : ''} px-3 py-2 rounded-lg transition border
       ${isWinner ? 'bg-gradient-to-r from-[#f7e3a6] to-[#edd07c] border-umbrosia-burgundy ring-1 ring-umbrosia-burgundy font-bold' : 'bg-[#fbf4e4]/90 border-umbrosia-goldDark/50'}
       ${isElim ? 'opacity-50 grayscale' : ''}">
-      <div ${dragAttrs} ${nameAttrs} class="flex items-center gap-2.5 min-w-0 flex-1 ${canDrag ? 'cursor-grab select-none' : ''}">
+      <div ${dragAttrs} ${nameAttrs} class="flex items-center gap-2.5 min-w-0 flex-1 ${canPlay ? 'basis-[9rem]' : ''} ${canDrag ? 'cursor-grab select-none' : ''}">
         ${renderCrest(p, "w-8 h-9")}
         <div class="min-w-0">
           <div class="font-heading text-xs sm:text-sm text-umbrosia-ink break-words leading-tight">${escapeHtml(p.name)}</div>
           <div class="text-[11px] text-umbrosia-burgundy/85 italic break-words leading-tight">${escapeHtml(p.house)}</div>
         </div>
       </div>
-      <div class="flex items-center gap-1.5 shrink-0">${right}</div>
+      <div class="flex items-center gap-1.5 shrink-0 ${canPlay ? 'ml-auto' : ''}">${right}</div>
     </div>`;
 }
 
@@ -2889,9 +2901,9 @@ function renderBracket() {
   if (bracketRenderedMobile) { renderBracketMobile(b); fitBracket(); return; }
   const totalCols = rounds.length + 1;
 
-  wrapper.style.minWidth = `${Math.max(820, totalCols * 245)}px`;
-  headersEl.style.gridTemplateColumns = `repeat(${totalCols}, minmax(220px, 1fr))`;
-  grid.style.gridTemplateColumns = `repeat(${totalCols}, minmax(220px, 1fr))`;
+  wrapper.style.minWidth = `${Math.max(820, totalCols * 265)}px`;
+  headersEl.style.gridTemplateColumns = `repeat(${totalCols}, minmax(240px, 1fr))`;
+  grid.style.gridTemplateColumns = `repeat(${totalCols}, minmax(240px, 1fr))`;
   grid.style.minHeight = `${Math.max(460, (rounds[0]?.length || 4) * 145)}px`;
 
   let headers = rounds.map((_, i) => {
