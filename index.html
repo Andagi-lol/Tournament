@@ -605,6 +605,10 @@
         <button id="music-pause-btn" onclick="musicAdminTogglePause()" class="btn-heraldic px-3 py-1.5 rounded-lg text-xs">Pause</button>
         <button onclick="musicAdminStop()" class="px-3 py-1.5 rounded-lg text-xs font-heading bg-stone-800 text-amber-200 border border-amber-700/60 hover:bg-stone-700 transition">Stop</button>
       </div>
+      <div class="flex items-center gap-2 pt-1.5 border-t border-umbrosia-goldDark/40">
+        <input id="music-file" type="file" accept="audio/*" class="hidden" onchange="musicAdminPlayFile(this)" />
+        <button onclick="musicAdminPickFile()" class="btn-heraldic px-3 py-1.5 rounded-lg text-xs">Play MP3 from this PC</button>
+      </div>
       <p id="music-admin-status" class="text-[11px] text-umbrosia-ink/70 italic min-h-[1rem]"></p>
     </div>
 
@@ -861,7 +865,10 @@ function normalizeMusicDoc(raw) {
   const status = raw.status;
   if (status !== 'playing' && status !== 'paused' && status !== 'stopped') return null;
   if (status === 'stopped') return { seq: raw.seq, status, videoId: '', offset: 0, startedAtMs: 0, title: '' };
-  if (typeof raw.videoId !== 'string' || !/^[\w-]{11}$/.test(raw.videoId)) return null;
+  const source = raw.source === 'stream' ? 'stream' : 'youtube';
+  const sid = (source === 'stream' && typeof raw.sid === 'string' && /^[\w-]{1,40}$/.test(raw.sid)) ? raw.sid : '';
+  if (source === 'stream' && !sid) return null;
+  if (source === 'youtube' && (typeof raw.videoId !== 'string' || !/^[\w-]{11}$/.test(raw.videoId))) return null;
   const offset = Number(raw.offset);
   if (!Number.isFinite(offset) || offset < 0 || offset > 86400) return null;
   let startedAtMs = 0;
@@ -869,7 +876,7 @@ function normalizeMusicDoc(raw) {
   else if (Number.isFinite(raw.startedAt)) startedAtMs = raw.startedAt;
   if (status === 'playing' && !startedAtMs) return null;
   const title = typeof raw.title === 'string' ? raw.title.slice(0, 140) : '';
-  return { seq: raw.seq, status, videoId: raw.videoId, offset, startedAtMs, title };
+  return { seq: raw.seq, status, videoId: source === 'stream' ? '' : raw.videoId, offset, startedAtMs, title, source, sid };
 }
 
 // Secondo del brano che dovrebbe suonare adesso (nowMs = ora del server stimata)
@@ -1762,6 +1769,13 @@ let musicMuted = false;
 try { musicMuted = localStorage.getItem('umbrosia_music_muted') === '1'; } catch (e) {}
 let gestureSeen = !!(navigator.userActivation && navigator.userActivation.hasBeenActive);
 let adminPending = false, adminPendingTimer = null, musicDucked = false, musicApplyToken = 0, musicWarned = false;
+// MP3 dal PC dell'admin, trasmesso in WebRTC (nessun file su Firebase; Firestore porta solo i messaggi di collegamento)
+const RTC_COLLECTION = 'musica_rtc';
+const RTC_ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+const rtcSid = 's' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+let hostAudio = null, hostCtx = null, hostDest = null, hostGain = null, hostFileUrl = null, hostRtcUnsub = null;
+const hostPeers = new Map();
+let rtcAudio = null, rtcPc = null, rtcSidNow = null, rtcUnsub = null, rtcRetryTimer = null, rtcAttempts = 0;
 
 function serverNowMs() { return Date.now() + presenceOffset; }
 function musicIsMine() { return !!(musicDoc && musicDoc.seq === musicLastSeq); }
@@ -1814,7 +1828,16 @@ function createMusicPlayer(videoId, startSeconds, autoplay) {
   }));
 }
 
+function applyRtcMute() {
+  if (hostGain) hostGain.gain.value = musicMuted ? 0 : (musicDucked ? 0.25 : 1);
+  if (!rtcAudio) return;
+  rtcAudio.muted = musicMuted;
+  rtcAudio.volume = musicDucked ? 0.25 : 1;
+  if (!musicMuted && gestureSeen && rtcAudio.srcObject && rtcAudio.paused) rtcAudio.play().catch(() => {});
+}
+
 function applyMusicVolume() {
+  applyRtcMute();
   if (!ytReady || !ytPlayer) return;
   try { ytPlayer.setVolume(musicDucked ? 25 : 100); } catch (e) {}
 }
@@ -1822,6 +1845,7 @@ function applyMusicVolume() {
 function musicDuck(on) { musicDucked = !!on; applyMusicVolume(); }
 
 function applyMusicMute() {
+  applyRtcMute();
   if (!ytReady || !ytPlayer) return;
   try {
     if (musicMuted || !gestureSeen) ytPlayer.mute(); else ytPlayer.unMute();
@@ -1849,6 +1873,8 @@ window.toggleMusicMute = function () {
 window.musicListen = function () {
   gestureSeen = true; musicMuted = false;
   try { localStorage.setItem('umbrosia_music_muted', '0'); } catch (e) {}
+  applyRtcMute();
+  if (rtcAudio && rtcAudio.srcObject) rtcAudio.play().catch(() => {});
   if (ytReady && ytPlayer) {
     try {
       ytPlayer.unMute(); applyMusicVolume();
@@ -1861,6 +1887,8 @@ window.musicListen = function () {
 function stopLocalMusic() {
   if (ytReady && ytPlayer) { try { ytPlayer.stopVideo(); } catch (e) {} }
   currentVideoId = null;
+  rtcListenerStop();
+  hostAudioStop();
 }
 
 // Applica al player locale il comando ricevuto dall'admin
@@ -1868,6 +1896,14 @@ async function applyMusicDoc(d) {
   const token = ++musicApplyToken;
   musicDoc = d; musicEnded = false;
   if (d.status === 'stopped') { stopLocalMusic(); updateMusicWidget(); return; }
+  if (d.source === 'stream') {                       // brano trasmesso dal PC dell'admin
+    if (ytReady && ytPlayer) { try { ytPlayer.stopVideo(); } catch (e) {} }
+    currentVideoId = null;
+    rtcListenerStart(d, true);
+    updateMusicWidget();
+    return;
+  }
+  rtcListenerStop();
   const target = d.status === 'playing' ? expectedMusicPos(d, serverNowMs()) : d.offset;
   updateMusicWidget();
   try {
@@ -1925,7 +1961,7 @@ function onMusicError(e) {
 
 // Ricontrolla la sincronia: se il player ha deviato di oltre 3 secondi dall'admin, si riallinea
 function musicDriftCheck() {
-  if (!musicDoc || musicDoc.status !== 'playing' || !ytReady || musicIsMine() || musicEnded) return;
+  if (!musicDoc || musicDoc.source === 'stream' || musicDoc.status !== 'playing' || !ytReady || musicIsMine() || musicEnded) return;
   let st;
   try { st = ytPlayer.getPlayerState(); } catch (e) { return; }
   const exp = expectedMusicPos(musicDoc, serverNowMs());
@@ -1936,9 +1972,10 @@ function musicDriftCheck() {
 }
 setInterval(musicDriftCheck, 15000);
 
-// Indicatore informativo (solo una stima): se il player sta riproducendo ma è molto indietro rispetto al punto
-// atteso, probabilmente sta passando uno spot; durata e posizione riportate in quel momento sono quelle dello spot.
-// L'IFrame API non dice se c'è uno spot, quindi può sbagliare in entrambi i sensi.
+// Indicatore informativo (solo una stima) per i brani YouTube: se il player sta riproducendo ma è molto indietro
+// rispetto al punto atteso, probabilmente sta passando uno spot; in quel momento durata e posizione sono quelle dello spot.
+// Durante lo spot il player si mostra, così chi ascolta può usare il suo "Salta" nativo; poi si nasconde.
+let musicAdShownUntil = 0;
 function musicAdCheck() {
   const el = document.getElementById('music-ad-note');
   if (!el) return;
@@ -1952,13 +1989,10 @@ function musicAdCheck() {
   } catch (e) {}
   el.textContent = msg;
   el.classList.toggle('hidden', !msg);
-  // Durante uno spot (stimato) il player si mostra, così chi ascolta può premere il suo "Salta" nativo; poi si nasconde.
-  // Resta visibile ancora per 3 secondi dopo l'ultimo rilevamento, per evitare sfarfallii.
   if (msg) musicAdShownUntil = Date.now() + 3000;
   const host = document.getElementById('music-player-host');
   if (host && !MUSIC_PLAYER_VISIBLE) host.className = Date.now() < musicAdShownUntil ? 'music-host-visible' : 'music-host-hidden';
 }
-let musicAdShownUntil = 0;
 setInterval(musicAdCheck, 1000);
 
 function updateMusicWidget() {
@@ -1974,7 +2008,10 @@ function updateMusicWidget() {
   document.getElementById('music-icon-off').classList.toggle('hidden', !musicMuted);
   document.getElementById('music-mute-btn').title = musicMuted ? 'Unmute music' : 'Mute music';
   document.getElementById('music-mute-btn').classList.toggle('hidden', !active && !isAdmin);
-  const needsTap = active && musicDoc.status === 'playing' && !musicMuted && (!gestureSeen || (ytReady && safeMusicMuted()));
+  const isStream = !!(musicDoc && musicDoc.source === 'stream');
+  const needsTap = active && musicDoc.status === 'playing' && !musicMuted && (isStream
+    ? (!musicIsMine() && (!gestureSeen || !!(rtcAudio && rtcAudio.srcObject && rtcAudio.paused)))
+    : (!gestureSeen || (ytReady && safeMusicMuted())));
   document.getElementById('music-listen-btn').classList.toggle('hidden', !needsTap);
   document.getElementById('music-admin-toggle').classList.toggle('hidden', !isAdmin);
   if (!isAdmin) document.getElementById('music-admin-panel').classList.add('hidden');
@@ -1997,6 +2034,8 @@ async function musicPublish(fields) {
   const d = {
     seq: 'm_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     videoId: fields.videoId || '',
+    source: fields.source === 'stream' ? 'stream' : 'youtube',
+    sid: fields.source === 'stream' ? rtcSid : '',
     status: fields.status,
     offset: Math.max(0, Math.round((fields.offset || 0) * 10) / 10),
     title: String(fields.title || '').slice(0, 140)
@@ -2019,6 +2058,7 @@ window.musicAdminPlay = async function () {
   if (!isAdmin) return;
   const id = parseYouTubeId(document.getElementById('music-url').value);
   if (!id) { showToast("That does not look like a YouTube link.", "error"); return; }
+  hostAudioStop();
   gestureSeen = true; musicBroken = false; musicEnded = false;
   adminPending = true;
   clearTimeout(adminPendingTimer);
@@ -2040,6 +2080,7 @@ window.musicAdminPlay = async function () {
 };
 
 window.musicAdminTogglePause = async function () {
+  if (isAdmin && musicDoc && musicDoc.source === 'stream' && musicDoc.status !== 'stopped') { await hostTogglePause(); return; }
   if (!isAdmin || !ytReady || !musicDoc || musicDoc.status === 'stopped') return;
   if (musicDoc.status === 'playing') {
     ytPlayer.pauseVideo();
@@ -2060,6 +2101,199 @@ window.musicAdminStop = async function () {
   await musicPublish({ videoId: '', status: 'stopped', offset: 0, title: '' });
   setMusicAdminStatus('Stopped.');
 };
+
+// ---- MP3 dal PC dell'admin -> ascoltatori, in WebRTC ----
+function waitIce(pc, ms = 4000) {
+  return new Promise((resolve) => {
+    if (pc.iceGatheringState === 'complete') { resolve(); return; }
+    let t = null;
+    const chk = () => { if (pc.iceGatheringState === 'complete') done(); };
+    const done = () => { pc.removeEventListener('icegatheringstatechange', chk); clearTimeout(t); resolve(); };
+    t = setTimeout(done, ms);
+    pc.addEventListener('icegatheringstatechange', chk);
+  });
+}
+function validSdp(o, type) { return !!o && o.type === type && typeof o.sdp === 'string' && o.sdp.length > 20 && o.sdp.length < 30000; }
+
+// ---- lato admin ----
+function hostEnsureAudio() {
+  if (hostAudio) return true;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC || !window.RTCPeerConnection) { showToast("This browser cannot stream audio to listeners.", "error"); return false; }
+  hostCtx = new AC();
+  hostAudio = new Audio();
+  hostAudio.onended = () => {
+    if (isAdmin && musicIsMine() && musicDoc && musicDoc.source === 'stream') {
+      musicPublish({ status: 'stopped', videoId: '', offset: 0, title: '' });
+      setMusicAdminStatus('Finished.');
+    }
+  };
+  const src = hostCtx.createMediaElementSource(hostAudio);
+  hostDest = hostCtx.createMediaStreamDestination();
+  hostGain = hostCtx.createGain();
+  hostGain.gain.value = musicMuted ? 0 : 1;
+  src.connect(hostDest);                       // verso gli ascoltatori (non dipende dal tuo volume)
+  src.connect(hostGain); hostGain.connect(hostCtx.destination);   // il tuo ascolto locale
+  hostRtcListen();
+  return true;
+}
+
+function hostRtcListen() {
+  if (hostRtcUnsub || !db || useLocalFallback) return;
+  const q = query(collection(db, RTC_COLLECTION), where('sid', '==', rtcSid));
+  hostRtcUnsub = onSnapshot(q, (snap) => {
+    snap.docChanges().forEach((ch) => {
+      const id = ch.doc.id;
+      if (ch.type === 'removed') { const p = hostPeers.get(id); if (p) { try { p.pc.close(); } catch (e) {} hostPeers.delete(id); } return; }
+      const v = ch.doc.data();
+      if (!v || typeof v.oid !== 'string' || v.aoid === v.oid || !validSdp(v.offer, 'offer')) return;
+      const cur = hostPeers.get(id);
+      if (cur && cur.oid === v.oid) return;
+      hostAnswer(id, v);
+    });
+  }, (err) => {
+    console.warn("RTC signaling unavailable:", err && err.code || err);
+    setMusicAdminStatus('Listeners cannot connect: check the Firestore rule for "musica_rtc".');
+  });
+}
+
+async function hostAnswer(id, v) {
+  const old = hostPeers.get(id);
+  if (old) { try { old.pc.close(); } catch (e) {} }
+  const pc = new RTCPeerConnection(RTC_ICE);
+  hostPeers.set(id, { pc, oid: v.oid });
+  try {
+    hostDest.stream.getAudioTracks().forEach((t) => pc.addTrack(t, hostDest.stream));
+    await pc.setRemoteDescription({ type: 'offer', sdp: v.offer.sdp });
+    await pc.setLocalDescription(await pc.createAnswer());
+    await waitIce(pc);
+    await setDoc(doc(db, RTC_COLLECTION, id), { answer: { type: 'answer', sdp: pc.localDescription.sdp }, aoid: v.oid }, { merge: true });
+  } catch (e) {
+    console.warn("RTC answer failed:", e && e.code || e);
+    try { pc.close(); } catch (e2) {}
+    const cur = hostPeers.get(id);
+    if (cur && cur.pc === pc) hostPeers.delete(id);
+  }
+}
+
+function hostAudioStop() { if (hostAudio) { try { hostAudio.pause(); } catch (e) {} } }
+
+window.musicAdminPickFile = function () {
+  if (!isAdmin) return;
+  gestureSeen = true;
+  if (!hostEnsureAudio()) return;              // il contesto audio va creato qui, durante il click
+  document.getElementById('music-file').click();
+};
+
+window.musicAdminPlayFile = async function (input) {
+  const f = input.files && input.files[0];
+  input.value = '';
+  if (!isAdmin || !f) return;
+  if (!hostEnsureAudio()) return;
+  adminPending = false; clearTimeout(adminPendingTimer);
+  musicBroken = false; musicEnded = false;
+  if (ytReady && ytPlayer) { try { ytPlayer.stopVideo(); } catch (e) {} }
+  currentVideoId = null;
+  try {
+    if (hostCtx.state === 'suspended') await hostCtx.resume();
+    if (hostFileUrl) URL.revokeObjectURL(hostFileUrl);
+    hostFileUrl = URL.createObjectURL(f);
+    hostAudio.src = hostFileUrl;
+    await hostAudio.play();
+  } catch (e) {
+    showToast("That file could not be played.", "error");
+    setMusicAdminStatus('That file could not be played.');
+    return;
+  }
+  await musicPublish({ source: 'stream', status: 'playing', offset: 0, title: f.name.replace(/\.[^.]+$/, '') });
+  setMusicAdminStatus('Streaming from this PC: keep this page open.');
+};
+
+async function hostTogglePause() {
+  if (!hostAudio || !musicDoc) return;
+  if (musicDoc.status === 'playing') {
+    hostAudio.pause();
+    await musicPublish({ source: 'stream', status: 'paused', offset: hostAudio.currentTime, title: musicDoc.title });
+    setMusicAdminStatus('Paused for everyone.');
+  } else {
+    try { if (hostCtx.state === 'suspended') await hostCtx.resume(); await hostAudio.play(); } catch (e) { return; }
+    await musicPublish({ source: 'stream', status: 'playing', offset: hostAudio.currentTime, title: musicDoc.title });
+    setMusicAdminStatus('Playing for everyone.');
+  }
+}
+
+// ---- lato ascoltatore ----
+function rtcListenerStop(silent) {
+  const had = !!(rtcSidNow || rtcPc);
+  clearTimeout(rtcRetryTimer);
+  if (rtcUnsub) { try { rtcUnsub(); } catch (e) {} rtcUnsub = null; }
+  if (rtcPc) { const p = rtcPc; rtcPc = null; try { p.close(); } catch (e) {} }
+  rtcSidNow = null;
+  if (rtcAudio) { try { rtcAudio.pause(); } catch (e) {} rtcAudio.srcObject = null; }
+  if (had && !silent && db && !useLocalFallback) { try { deleteDoc(doc(db, RTC_COLLECTION, getPresenceId())).catch(() => {}); } catch (e) {} }
+}
+
+function rtcRetry(pc, ms) {
+  clearTimeout(rtcRetryTimer);
+  rtcRetryTimer = setTimeout(() => {
+    if (pc !== rtcPc || pc.connectionState === 'connected') return;
+    if (musicDoc && musicDoc.source === 'stream' && musicDoc.status !== 'stopped') rtcListenerStart(musicDoc, false, true);
+  }, ms);
+}
+
+function rtcListenerStart(d, fresh, force) {
+  if (!db || useLocalFallback || typeof RTCPeerConnection === 'undefined') return;
+  if (fresh) rtcAttempts = 0;
+  if (!force && rtcPc && rtcSidNow === d.sid && rtcPc.connectionState !== 'failed' && rtcPc.connectionState !== 'closed') return;
+  if (++rtcAttempts > 6) return;
+  rtcListenerStop(true);
+  rtcSidNow = d.sid;
+  if (!rtcAudio) {
+    rtcAudio = document.createElement('audio');
+    rtcAudio.autoplay = true;
+    rtcAudio.setAttribute('playsinline', '');
+    rtcAudio.style.display = 'none';
+    document.body.appendChild(rtcAudio);
+    rtcAudio.addEventListener('playing', updateMusicWidget);
+    rtcAudio.addEventListener('pause', () => setTimeout(updateMusicWidget, 200));
+  }
+  const pc = new RTCPeerConnection(RTC_ICE);
+  rtcPc = pc;
+  const oid = 'o' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  const myRef = doc(db, RTC_COLLECTION, getPresenceId());
+  pc.addTransceiver('audio', { direction: 'recvonly' });
+  pc.ontrack = (ev) => {
+    rtcAudio.srcObject = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]);
+    applyRtcMute();
+    rtcAudio.play().catch(() => {});
+    updateMusicWidget();
+  };
+  pc.onconnectionstatechange = () => {
+    if (pc !== rtcPc) return;
+    if (pc.connectionState === 'failed') rtcRetry(pc, 500);
+    else if (pc.connectionState === 'disconnected') rtcRetry(pc, 6000);
+    updateMusicWidget();
+  };
+  (async () => {
+    try {
+      await pc.setLocalDescription(await pc.createOffer());
+      await waitIce(pc);
+      if (pc !== rtcPc) return;
+      await setDoc(myRef, { sid: d.sid, oid, offer: { type: 'offer', sdp: pc.localDescription.sdp }, t: serverTimestamp() });
+      if (pc !== rtcPc) return;
+      rtcUnsub = onSnapshot(myRef, (snap) => {
+        const v = snap.exists() ? snap.data() : null;
+        if (!v || pc !== rtcPc || v.aoid !== oid || !validSdp(v.answer, 'answer') || pc.signalingState !== 'have-local-offer') return;
+        pc.setRemoteDescription({ type: 'answer', sdp: v.answer.sdp }).catch((e) => console.warn("RTC answer rejected:", e));
+      });
+      rtcRetry(pc, 12000);                      // se entro 12 s non è collegato, riprova
+    } catch (e) {
+      console.warn("RTC offer failed:", e && e.code || e);
+      if (pc === rtcPc) rtcRetry(pc, 8000);
+    }
+  })();
+}
+window.addEventListener('pagehide', () => { if (rtcPc && db) { try { deleteDoc(doc(db, RTC_COLLECTION, getPresenceId())); } catch (e) {} } });
 
 function setupMusicListener() {
   if (!db) return;
