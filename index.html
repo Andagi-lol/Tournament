@@ -183,6 +183,12 @@
     .draw-tile.win .draw-card { transform: scale(1.1); box-shadow: 0 0 0 2px #e6c25a, 0 0 34px 8px rgba(230,194,90,.55); }
     @keyframes drawPop { 0% { transform: scale(.92); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
     .draw-reveal { animation: drawPop .55s ease-out both; }
+
+    /* Musica live: il player YouTube resta fuori vista (solo audio) oppure, se MUSIC_PLAYER_VISIBLE = true, è mostrato */
+    .music-host-hidden { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden; opacity: .01; pointer-events: none; z-index: -1; }
+    .music-host-hidden iframe { width: 200px; height: 200px; border: 0; }
+    .music-host-visible { width: 220px; height: 220px; border-radius: 12px; overflow: hidden; border: 2px solid rgba(200,155,60,.6); }
+    .music-host-visible iframe { width: 100%; height: 100%; border: 0; }
     .drop-ok { outline: 2px dashed #6e141a; outline-offset: 2px; background-color: rgba(200,155,60,0.22) !important; }
 
     /* Telefono: 16px nei campi per evitare lo zoom automatico di iOS al focus */
@@ -586,6 +592,39 @@
   </div>
 
   <!-- ===================================================================== -->
+  <!-- MUSICA LIVE (YouTube): l'admin sceglie, tutti ascoltano; i visitatori hanno solo il pulsante muto -->
+  <!-- ===================================================================== -->
+  <div id="music-widget" class="hidden fixed left-3 bottom-4 z-30 max-w-[calc(100vw-1.5rem)] flex flex-col items-start gap-2">
+    <div id="music-admin-panel" class="hidden parchment-panel rounded-2xl p-3 w-[min(92vw,320px)] space-y-2">
+      <p class="font-heading text-xs uppercase tracking-wider text-umbrosia-burgundy font-bold">Live Music</p>
+      <input id="music-url" type="text" placeholder="Paste a YouTube link"
+        onkeydown="if(event.key==='Enter'){musicAdminPlay();}"
+        class="w-full px-2.5 py-1.5 rounded bg-[#fffaf0] border border-umbrosia-goldDark/70 text-sm text-umbrosia-ink focus:outline-none focus:border-umbrosia-burgundy" />
+      <div class="flex flex-wrap gap-2">
+        <button onclick="musicAdminPlay()" class="btn-gold px-3 py-1.5 rounded-lg text-xs">Play for everyone</button>
+        <button id="music-pause-btn" onclick="musicAdminTogglePause()" class="btn-heraldic px-3 py-1.5 rounded-lg text-xs">Pause</button>
+        <button onclick="musicAdminStop()" class="px-3 py-1.5 rounded-lg text-xs font-heading bg-stone-800 text-amber-200 border border-amber-700/60 hover:bg-stone-700 transition">Stop</button>
+      </div>
+      <p id="music-admin-status" class="text-[11px] text-umbrosia-ink/70 italic min-h-[1rem]"></p>
+    </div>
+
+    <div id="music-bar" class="flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-full bg-[#241811]/95 border border-umbrosia-gold/50 text-umbrosia-goldLight shadow-lg max-w-full">
+      <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>
+      <span id="music-title" class="text-xs font-heading truncate max-w-[9rem] sm:max-w-[16rem]">Live music</span>
+      <button id="music-listen-btn" onclick="musicListen()" class="hidden px-2.5 py-1 rounded-full text-[11px] font-heading bg-umbrosia-burgundy text-umbrosia-goldLight border border-umbrosia-gold animate-pulse">Tap to listen</button>
+      <button id="music-mute-btn" onclick="toggleMusicMute()" type="button" title="Mute music"
+        class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-white/10 transition shrink-0">
+        <svg id="music-icon-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H3v6h3l5 4V5z"/><path stroke-linecap="round" d="M15.5 8.5a5 5 0 010 7M18.5 6a9 9 0 010 12"/></svg>
+        <svg id="music-icon-off" class="hidden w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H3v6h3l5 4V5z"/><path stroke-linecap="round" d="M16 9l5 6M21 9l-5 6"/></svg>
+      </button>
+      <button id="music-admin-toggle" onclick="toggleMusicAdminPanel()" type="button"
+        class="hidden px-2.5 py-1 rounded-full text-[11px] font-heading bg-umbrosia-burgundy text-umbrosia-goldLight border border-umbrosia-gold/60 hover:border-umbrosia-gold transition shrink-0">DJ</button>
+    </div>
+
+    <div id="music-player-host" class="music-host-hidden"></div>
+  </div>
+
+  <!-- ===================================================================== -->
   <!-- LOGICA APPLICATIVA & INTEGRAZIONE FIREBASE REALTIME (FIRESTORE + AUTH) -->
   <!-- ===================================================================== -->
   <script type="module">
@@ -799,6 +838,43 @@ function scoreChangeKind(a, b) {
   }
   return kind;
 }
+// Estrae l'id di un video YouTube da un link (watch, youtu.be, embed, shorts, live, music.youtube.com) o da un id nudo
+function parseYouTubeId(input) {
+  const str = String(input || '').trim();
+  if (/^[\w-]{11}$/.test(str)) return str;
+  let u;
+  try { u = new URL(/^https?:\/\//i.test(str) ? str : 'https://' + str); } catch (e) { return null; }
+  const host = u.hostname.toLowerCase().replace(/^(www|m|music)\./, '');
+  let id = null;
+  if (host === 'youtu.be') id = u.pathname.slice(1).split('/')[0];
+  else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    if (u.pathname === '/watch') id = u.searchParams.get('v');
+    else { const m = u.pathname.match(/^\/(?:embed|shorts|live|v)\/([\w-]{11})/); if (m) id = m[1]; }
+  }
+  return id && /^[\w-]{11}$/.test(id) ? id : null;
+}
+
+// Valida il documento della musica live ricevuto dal database (nulla di ciò che arriva è fidato)
+function normalizeMusicDoc(raw) {
+  if (!raw || typeof raw.seq !== 'string' || !/^[\w-]{1,40}$/.test(raw.seq)) return null;
+  const status = raw.status;
+  if (status !== 'playing' && status !== 'paused' && status !== 'stopped') return null;
+  if (status === 'stopped') return { seq: raw.seq, status, videoId: '', offset: 0, startedAtMs: 0, title: '' };
+  if (typeof raw.videoId !== 'string' || !/^[\w-]{11}$/.test(raw.videoId)) return null;
+  const offset = Number(raw.offset);
+  if (!Number.isFinite(offset) || offset < 0 || offset > 86400) return null;
+  let startedAtMs = 0;
+  if (raw.startedAt && typeof raw.startedAt.toMillis === 'function') startedAtMs = raw.startedAt.toMillis();
+  else if (Number.isFinite(raw.startedAt)) startedAtMs = raw.startedAt;
+  if (status === 'playing' && !startedAtMs) return null;
+  const title = typeof raw.title === 'string' ? raw.title.slice(0, 140) : '';
+  return { seq: raw.seq, status, videoId: raw.videoId, offset, startedAtMs, title };
+}
+
+// Secondo del brano che dovrebbe suonare adesso (nowMs = ora del server stimata)
+function expectedMusicPos(d, nowMs) {
+  return Math.max(0, d.offset + (nowMs - d.startedAtMs) / 1000);
+}
 // ==LOGIC END==
 
 function normalizeTournamentState(raw) {
@@ -843,6 +919,7 @@ async function initBackend() {
       label.textContent = "Connecting to the Royal Chronicles...";
       setupRealtimeListener();
       setupDrawListener();
+      setupMusicListener();
       startPresence();
       setTimeout(() => {
         if (!liveConfirmed) {
@@ -1227,6 +1304,7 @@ function drawTileHtml(p) {
 
 window.closeDrawOverlay = function () {
   clearTimeout(drawCloseTimer);
+  musicDuck(false);
   const overlay = document.getElementById('draw-overlay');
   if (overlay) { overlay.classList.add('hidden'); overlay.classList.remove('flex'); }
 };
@@ -1272,6 +1350,7 @@ function playDrawOverlay(d) {
     overlay.classList.remove('hidden'); overlay.classList.add('flex');
     updateDrawSoundHint();
     sfxDrawStart();
+    musicDuck(true);   // la musica si abbassa mentre gira la ruota
 
     const winW = win.clientWidth || 600;
     // l'arresto cade un po' di lato rispetto al centro (uguale per tutti: dipende solo dall'id)
@@ -1666,6 +1745,309 @@ function checkScoreSounds() {
   if (kind === 'win') sfxWin(); else if (kind === 'score') sfxScore();
 }
 
+// =========================================================================
+// MUSICA LIVE (YouTube)
+// L'admin sceglie un video; il comando (video, play/pausa/stop, posizione, ora del server) viene scritto in
+// tornei/musica_live e ogni client fa partire lo stesso brano alla posizione giusta, come una radio.
+// Ai visitatori resta solo il pulsante per silenziare.
+// =========================================================================
+const MUSIC_DOC_ID = 'musica_live';
+// false = player nascosto (solo audio). ATTENZIONE: le condizioni d'uso dell'API di YouTube chiedono un player
+// visibile di almeno 200x200 px e vietano di separare l'audio dal video. true = player mostrato accanto ai controlli.
+const MUSIC_PLAYER_VISIBLE = false;
+let ytPlayer = null, ytReady = false, ytApiPromise = null, currentVideoId = null;
+let musicDoc = null, musicRef = null, musicLastSeq = null, musicEnded = false, musicBroken = false;
+let musicMuted = false;
+try { musicMuted = localStorage.getItem('umbrosia_music_muted') === '1'; } catch (e) {}
+let gestureSeen = !!(navigator.userActivation && navigator.userActivation.hasBeenActive);
+let adminPending = false, adminPendingTimer = null, musicDucked = false, musicApplyToken = 0, musicWarned = false;
+
+function serverNowMs() { return Date.now() + presenceOffset; }
+function musicIsMine() { return !!(musicDoc && musicDoc.seq === musicLastSeq); }
+function safeMusicMuted() { try { return !!ytPlayer.isMuted(); } catch (e) { return true; } }
+
+function initMusicWidget() {
+  const host = document.getElementById('music-player-host');
+  if (host) host.className = MUSIC_PLAYER_VISIBLE ? 'music-host-visible' : 'music-host-hidden';
+  updateMusicWidget();
+}
+
+function loadYouTubeApi() {
+  if (window.YT && window.YT.Player) return Promise.resolve();
+  if (ytApiPromise) return ytApiPromise;
+  ytApiPromise = new Promise((resolve, reject) => {
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { if (typeof prev === 'function') prev(); resolve(); };
+    const tag = document.createElement('script');
+    tag.src = 'https://www.youtube.com/iframe_api';
+    tag.async = true;
+    tag.onerror = () => { ytApiPromise = null; reject(new Error('YouTube API unavailable')); };
+    document.head.appendChild(tag);
+  });
+  return ytApiPromise;
+}
+
+// Crea l'iframe a mano (così ha allow="autoplay") e lo collega alle API; parte sempre muto, poi si alza il volume
+function createMusicPlayer(videoId, startSeconds, autoplay) {
+  return loadYouTubeApi().then(() => new Promise((resolve) => {
+    const host = document.getElementById('music-player-host');
+    host.innerHTML = '';
+    const iframe = document.createElement('iframe');
+    iframe.id = 'music-iframe';
+    iframe.title = 'Music';
+    iframe.setAttribute('allow', 'autoplay; encrypted-media');
+    iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    const origin = /^https?:/.test(location.origin) ? '&origin=' + encodeURIComponent(location.origin) : '';
+    iframe.src = 'https://www.youtube-nocookie.com/embed/' + videoId +
+      '?enablejsapi=1&controls=0&disablekb=1&playsinline=1&rel=0&modestbranding=1&mute=1' +
+      '&autoplay=' + (autoplay ? 1 : 0) + '&start=' + Math.floor(startSeconds || 0) + origin;
+    host.appendChild(iframe);
+    ytReady = false;
+    ytPlayer = new window.YT.Player(iframe, {
+      events: {
+        onReady: () => { ytReady = true; currentVideoId = videoId; resolve(); },
+        onStateChange: onMusicState,
+        onError: onMusicError
+      }
+    });
+  }));
+}
+
+function applyMusicVolume() {
+  if (!ytReady || !ytPlayer) return;
+  try { ytPlayer.setVolume(musicDucked ? 25 : 100); } catch (e) {}
+}
+
+function musicDuck(on) { musicDucked = !!on; applyMusicVolume(); }
+
+function applyMusicMute() {
+  if (!ytReady || !ytPlayer) return;
+  try {
+    if (musicMuted || !gestureSeen) ytPlayer.mute(); else ytPlayer.unMute();
+    applyMusicVolume();
+  } catch (e) {}
+  setTimeout(updateMusicWidget, 600);     // dopo il tentativo: se il browser ha rifiutato, compare "Tap to listen"
+}
+
+function onMusicGesture() {
+  if (gestureSeen) return;
+  gestureSeen = true;
+  applyMusicMute();
+  updateMusicWidget();
+}
+['click', 'touchend', 'keydown'].forEach(ev => window.addEventListener(ev, onMusicGesture, { passive: true }));
+
+window.toggleMusicMute = function () {
+  gestureSeen = true;
+  musicMuted = !musicMuted;
+  try { localStorage.setItem('umbrosia_music_muted', musicMuted ? '1' : '0'); } catch (e) {}
+  applyMusicMute();
+  updateMusicWidget();
+};
+
+window.musicListen = function () {
+  gestureSeen = true; musicMuted = false;
+  try { localStorage.setItem('umbrosia_music_muted', '0'); } catch (e) {}
+  if (ytReady && ytPlayer) {
+    try {
+      ytPlayer.unMute(); applyMusicVolume();
+      if (musicDoc && musicDoc.status === 'playing') { ytPlayer.seekTo(expectedMusicPos(musicDoc, serverNowMs()), true); ytPlayer.playVideo(); }
+    } catch (e) {}
+  }
+  updateMusicWidget();
+};
+
+function stopLocalMusic() {
+  if (ytReady && ytPlayer) { try { ytPlayer.stopVideo(); } catch (e) {} }
+  currentVideoId = null;
+}
+
+// Applica al player locale il comando ricevuto dall'admin
+async function applyMusicDoc(d) {
+  const token = ++musicApplyToken;
+  musicDoc = d; musicEnded = false;
+  if (d.status === 'stopped') { stopLocalMusic(); updateMusicWidget(); return; }
+  const target = d.status === 'playing' ? expectedMusicPos(d, serverNowMs()) : d.offset;
+  updateMusicWidget();
+  try {
+    if (!ytPlayer || !ytReady) {
+      await createMusicPlayer(d.videoId, target, d.status === 'playing');
+      if (token !== musicApplyToken) return;
+    } else if (currentVideoId !== d.videoId) {
+      if (d.status === 'playing') ytPlayer.loadVideoById({ videoId: d.videoId, startSeconds: target });
+      else ytPlayer.cueVideoById({ videoId: d.videoId, startSeconds: target });
+    } else if (d.status === 'playing') {
+      if (!(Math.abs(ytPlayer.getCurrentTime() - target) <= 1.5)) ytPlayer.seekTo(target, true);
+      ytPlayer.playVideo();
+    } else {
+      ytPlayer.seekTo(d.offset, true);
+      ytPlayer.pauseVideo();
+    }
+  } catch (e) {
+    musicBroken = true;
+    console.warn("Music unavailable:", e && e.message || e);
+    updateMusicWidget();
+    return;
+  }
+  currentVideoId = d.videoId;
+  applyMusicMute();
+  updateMusicWidget();
+}
+
+function onMusicState(e) {
+  const st = e && e.data;
+  if (isAdmin && st === 1 && adminPending) {
+    adminPending = false; clearTimeout(adminPendingTimer);
+    let title = '';
+    try { title = (ytPlayer.getVideoData() || {}).title || ''; } catch (err) {}
+    musicPublish({ videoId: currentVideoId, status: 'playing', offset: ytPlayer.getCurrentTime(), title });
+    setMusicAdminStatus('Playing for everyone.');
+  } else if (st === 0) {                      // brano finito
+    if (isAdmin && musicIsMine()) { musicPublish({ videoId: '', status: 'stopped', offset: 0, title: '' }); setMusicAdminStatus('Finished.'); }
+    else { musicEnded = true; }
+  }
+  updateMusicWidget();
+}
+
+function onMusicError(e) {
+  console.warn("YouTube player error:", e && e.data);
+  if (isAdmin && (adminPending || musicIsMine())) {
+    adminPending = false; clearTimeout(adminPendingTimer);
+    showToast("This video cannot be played here (embedding disabled or unavailable). Choose another one.", "error");
+    musicPublish({ videoId: '', status: 'stopped', offset: 0, title: '' });
+    setMusicAdminStatus('That video cannot be played here.');
+  } else {
+    musicBroken = true;
+  }
+  updateMusicWidget();
+}
+
+// Ricontrolla la sincronia: se il player ha deviato di oltre 3 secondi dall'admin, si riallinea
+function musicDriftCheck() {
+  if (!musicDoc || musicDoc.status !== 'playing' || !ytReady || musicIsMine() || musicEnded) return;
+  let st;
+  try { st = ytPlayer.getPlayerState(); } catch (e) { return; }
+  const exp = expectedMusicPos(musicDoc, serverNowMs());
+  try {
+    if (st === 1) { if (Math.abs(ytPlayer.getCurrentTime() - exp) > 3) ytPlayer.seekTo(exp, true); }
+    else if (st === 2 || st === -1 || st === 5) { ytPlayer.seekTo(exp, true); ytPlayer.playVideo(); }
+  } catch (e) {}
+}
+setInterval(musicDriftCheck, 15000);
+
+function updateMusicWidget() {
+  const widget = document.getElementById('music-widget');
+  if (!widget) return;
+  const active = !!(musicDoc && musicDoc.status !== 'stopped' && !musicEnded && !musicBroken);
+  const show = isAdmin || active;
+  widget.classList.toggle('hidden', !show);
+  if (!show) return;
+  document.getElementById('music-title').textContent =
+    active ? ((musicDoc.title || 'Live music') + (musicDoc.status === 'paused' ? ' (paused)' : '')) : 'Live music';
+  document.getElementById('music-icon-on').classList.toggle('hidden', musicMuted);
+  document.getElementById('music-icon-off').classList.toggle('hidden', !musicMuted);
+  document.getElementById('music-mute-btn').title = musicMuted ? 'Unmute music' : 'Mute music';
+  document.getElementById('music-mute-btn').classList.toggle('hidden', !active && !isAdmin);
+  const needsTap = active && musicDoc.status === 'playing' && !musicMuted && (!gestureSeen || (ytReady && safeMusicMuted()));
+  document.getElementById('music-listen-btn').classList.toggle('hidden', !needsTap);
+  document.getElementById('music-admin-toggle').classList.toggle('hidden', !isAdmin);
+  if (!isAdmin) document.getElementById('music-admin-panel').classList.add('hidden');
+  const pause = document.getElementById('music-pause-btn');
+  if (pause) pause.textContent = (musicDoc && musicDoc.status === 'paused') ? 'Resume' : 'Pause';
+}
+
+function setMusicAdminStatus(msg) {
+  const el = document.getElementById('music-admin-status');
+  if (el) el.textContent = msg || '';
+}
+
+window.toggleMusicAdminPanel = function () {
+  if (!isAdmin) return;
+  document.getElementById('music-admin-panel').classList.toggle('hidden');
+};
+
+// ---- comandi dell'admin ----
+async function musicPublish(fields) {
+  const d = {
+    seq: 'm_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    videoId: fields.videoId || '',
+    status: fields.status,
+    offset: Math.max(0, Math.round((fields.offset || 0) * 10) / 10),
+    title: String(fields.title || '').slice(0, 140)
+  };
+  musicLastSeq = d.seq;
+  musicDoc = { ...d, startedAtMs: serverNowMs() };    // il mio stesso comando non va riapplicato dal listener
+  updateMusicWidget();
+  if (useLocalFallback || !musicRef || !liveConfirmed) return;
+  try { await setDoc(musicRef, { ...d, startedAt: serverTimestamp() }); }
+  catch (err) {
+    console.warn("Music broadcast failed:", err);
+    if (!musicWarned) {
+      musicWarned = true;
+      showToast(`Music broadcast failed (${err.code || 'error'}): only you can hear it. Check the Firestore rules.`, "error");
+    }
+  }
+}
+
+window.musicAdminPlay = async function () {
+  if (!isAdmin) return;
+  const id = parseYouTubeId(document.getElementById('music-url').value);
+  if (!id) { showToast("That does not look like a YouTube link.", "error"); return; }
+  gestureSeen = true; musicBroken = false; musicEnded = false;
+  adminPending = true;
+  clearTimeout(adminPendingTimer);
+  adminPendingTimer = setTimeout(() => {
+    if (adminPending) { adminPending = false; setMusicAdminStatus('Playback did not start. Click the page and try again.'); showToast("Playback did not start. Click anywhere on the page and try again.", "error"); }
+  }, 10000);
+  setMusicAdminStatus('Loading...');
+  try {
+    if (!ytPlayer || !ytReady) await createMusicPlayer(id, 0, true);
+    else ytPlayer.loadVideoById({ videoId: id, startSeconds: 0 });
+  } catch (e) {
+    adminPending = false; clearTimeout(adminPendingTimer);
+    showToast("YouTube could not be loaded. Check your connection or ad blocker.", "error");
+    setMusicAdminStatus('YouTube unavailable.');
+    return;
+  }
+  currentVideoId = id;
+  applyMusicMute();
+};
+
+window.musicAdminTogglePause = async function () {
+  if (!isAdmin || !ytReady || !musicDoc || musicDoc.status === 'stopped') return;
+  if (musicDoc.status === 'playing') {
+    ytPlayer.pauseVideo();
+    await musicPublish({ videoId: musicDoc.videoId, status: 'paused', offset: ytPlayer.getCurrentTime(), title: musicDoc.title });
+    setMusicAdminStatus('Paused for everyone.');
+  } else {
+    adminPending = true;
+    clearTimeout(adminPendingTimer);
+    adminPendingTimer = setTimeout(() => { adminPending = false; }, 10000);
+    ytPlayer.playVideo();
+  }
+};
+
+window.musicAdminStop = async function () {
+  if (!isAdmin) return;
+  adminPending = false; clearTimeout(adminPendingTimer);
+  stopLocalMusic();
+  await musicPublish({ videoId: '', status: 'stopped', offset: 0, title: '' });
+  setMusicAdminStatus('Stopped.');
+};
+
+function setupMusicListener() {
+  if (!db) return;
+  musicRef = doc(db, 'tornei', MUSIC_DOC_ID);
+  onSnapshot(musicRef, (snap) => {
+    const raw = snap.exists() ? snap.data({ serverTimestamps: 'estimate' }) : null;
+    const d = normalizeMusicDoc(raw);
+    if (!snap.exists()) { if (musicDoc && !musicIsMine()) { musicDoc = null; stopLocalMusic(); updateMusicWidget(); } return; }   // documento cancellato: niente musica
+    if (!d) return;                                                                                                           // documento non valido: ignorato
+    if (d.seq === musicLastSeq || (musicDoc && d.seq === musicDoc.seq)) return;   // scritto da me o già applicato
+    applyMusicDoc(d);
+  }, (err) => console.warn("Music channel unavailable:", err && err.code || err));
+}
+
 window.confirmResetMatches = function () {
   if (!isAdmin) return;
   openConfirm("Reset Joust Results", "Clear all scores and results while keeping the current pairings?", async () => {
@@ -1912,6 +2294,7 @@ function setAdminState(active) {
   document.getElementById('roster-admin-actions').classList.toggle('hidden', !active);
   updateViewerPill();
   if (viewerPillVisible()) refreshViewerCount();
+  updateMusicWidget();
   renderAll();
 }
 
@@ -2578,6 +2961,7 @@ window.addEventListener('DOMContentLoaded', () => {
     document.getElementById('royal-emblem-img').src = ROYAL_EMBLEM_URL.trim();
   }
   syncSoundButton();
+  initMusicWidget();
   updateLogClock();
   setInterval(updateLogClock, 1000);
   resetLogComposer();
