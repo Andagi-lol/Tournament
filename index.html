@@ -2856,9 +2856,14 @@ function drawBracketLines() {
   const rounds = tournamentState.bracket?.rounds || [];
   if (rounds.length < 2 || !grid.querySelector('[data-match]')) return;
   grid.style.position = 'relative';
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:absolute;left:0;top:0;width:100px;height:1px;visibility:hidden;pointer-events:none';
+  grid.appendChild(probe);
+  const k = (probe.getBoundingClientRect().width / 100) || 1;      // scala reale a cui è mostrato il tabellone
+  probe.remove();
   const g = grid.getBoundingClientRect();
   const cardOf = (r, m) => grid.querySelector(`[data-match][data-r="${r}"][data-m="${m}"]`);
-  const rel = (el) => { const b = el.getBoundingClientRect(); return { l: b.left - g.left, r: b.right - g.left, y: (b.top + b.bottom) / 2 - g.top }; };
+  const rel = (el) => { const b = el.getBoundingClientRect(); return { l: (b.left - g.left) / k, r: (b.right - g.left) / k, y: ((b.top + b.bottom) / 2 - g.top) / k }; };
   const rowY = (card, n) => { const row = card.querySelector(`[data-slot-row="${n}"]`); return row ? rel(row).y : rel(card).y; };
   const f = (n) => n.toFixed(1);
   const thin = [], thick = [];
@@ -2884,7 +2889,7 @@ function drawBracketLines() {
       }
     });
   }
-  const W = Math.ceil(g.width), H = Math.ceil(g.height);
+  const W = Math.ceil(g.width / k), H = Math.ceil(g.height / k);
   grid.insertAdjacentHTML('afterbegin',
     `<svg id="bracket-lines" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true" style="position:absolute;left:0;top:0;pointer-events:none;overflow:visible">
       <path d="${thin.join('')}" fill="none" stroke="#8b6518" stroke-opacity=".6" stroke-width="1.5" stroke-linejoin="round"/>
@@ -2911,14 +2916,22 @@ function fitBracket() {
     return;
   }
   wrapper.style.zoom = 1;
-  drawBracketLines();          // le linee si misurano a scala 1 e poi seguono lo zoom insieme al resto
   const cs = getComputedStyle(section);
   const avail = section.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   const needed = parseFloat(wrapper.style.minWidth) || wrapper.scrollWidth;
   const scale = Math.max(BRACKET_MIN_SCALE, Math.min(1, avail / needed));
   wrapper.style.zoom = scale;
+  drawBracketLines();
   if (hint) hint.classList.toggle('hidden', section.scrollWidth <= section.clientWidth + 1);
 }
+
+// I font e le immagini possono cambiare le altezze dopo il primo disegno: si ricalcola quando il layout si assesta
+let bracketRefitTimers = [];
+function scheduleBracketRefit() {
+  bracketRefitTimers.forEach(clearTimeout);
+  bracketRefitTimers = [300, 1200].map(ms => setTimeout(fitBracket, ms));
+}
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitBracket());
 
 function renderPodiumColumn(b) {
   const rounds = b.rounds || [];
@@ -3051,6 +3064,7 @@ function renderBracket() {
 
   grid.innerHTML = roundsHtml + podiumHtml;
   fitBracket();
+  scheduleBracketRefit();
 }
 
 function renderCrest(participant, sizeClasses = "w-10 h-12") {
