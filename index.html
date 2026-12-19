@@ -2844,6 +2844,40 @@ function centerActivePill() {
   if (pills && act) pills.scrollLeft = act.offsetLeft - (pills.clientWidth - act.offsetWidth) / 2;
 }
 
+// Linee che uniscono ogni incontro a quello successivo. Il tratto di chi avanza è più spesso e in bordeaux,
+// come il contorno delle sue caselle. Si disegna sopra le posizioni reali delle schede (a zoom 1) e sta sotto di esse.
+function drawBracketLines() {
+  const grid = document.getElementById('bracket-grid');
+  if (!grid) return;
+  const old = document.getElementById('bracket-lines');
+  if (old) old.remove();
+  const rounds = tournamentState.bracket?.rounds || [];
+  if (rounds.length < 2 || !grid.querySelector('[data-match]')) return;
+  grid.style.position = 'relative';
+  const g = grid.getBoundingClientRect();
+  const pos = (r, m) => {
+    const el = grid.querySelector(`[data-match][data-r="${r}"][data-m="${m}"]`);
+    if (!el) return null;
+    const b = el.getBoundingClientRect();
+    return { l: b.left - g.left, r: b.right - g.left, y: (b.top + b.bottom) / 2 - g.top };
+  };
+  const thin = [], thick = [];
+  for (let r = 0; r < rounds.length - 1; r++) {
+    rounds[r].forEach((match, m) => {
+      const a = pos(r, m), t = pos(r + 1, m >> 1);
+      if (!a || !t || t.l <= a.r) return;
+      const xm = a.r + (t.l - a.r) / 2;
+      (match.winner ? thick : thin).push(`M${a.r.toFixed(1)} ${a.y.toFixed(1)}H${xm.toFixed(1)}V${t.y.toFixed(1)}H${t.l.toFixed(1)}`);
+    });
+  }
+  const W = Math.ceil(g.width), H = Math.ceil(g.height);
+  grid.insertAdjacentHTML('afterbegin',
+    `<svg id="bracket-lines" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true" style="position:absolute;left:0;top:0;pointer-events:none;overflow:visible">
+      <path d="${thin.join('')}" fill="none" stroke="#8b6518" stroke-opacity=".6" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="${thick.join('')}" fill="none" stroke="#6e141a" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+    </svg>`);
+}
+
 function fitBracket() {
   const section = document.getElementById('view-bracket');
   const wrapper = document.getElementById('bracket-scroll-wrapper');
@@ -2858,10 +2892,12 @@ function fitBracket() {
   if (isMobileView()) {
     // telefono, schema completo: dimensione naturale e scroll orizzontale
     wrapper.style.zoom = 1;
+    drawBracketLines();
     if (hint) hint.classList.toggle('hidden', section.scrollWidth <= section.clientWidth + 1);
     return;
   }
   wrapper.style.zoom = 1;
+  drawBracketLines();          // le linee si misurano a scala 1 e poi seguono lo zoom insieme al resto
   const cs = getComputedStyle(section);
   const avail = section.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   const needed = parseFloat(wrapper.style.minWidth) || wrapper.scrollWidth;
