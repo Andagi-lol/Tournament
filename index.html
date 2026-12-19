@@ -184,6 +184,19 @@
     @keyframes drawPop { 0% { transform: scale(.92); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
     .draw-reveal { animation: drawPop .55s ease-out both; }
 
+    /* Scontro pronto: due contendenti presenti e nessun risultato ancora */
+    .match-ready { border-color: #c89b3c; background: linear-gradient(180deg, #fff6dc 0%, #f4dfae 100%);
+      box-shadow: 0 0 0 2px rgba(200,155,60,.55), 0 6px 18px rgba(200,155,60,.35), inset 0 1px 0 rgba(255,255,255,.9);
+      animation: readyGlow 2.6s ease-in-out infinite; }
+    .match-ready:hover { border-color: #6e141a; }
+    .match-ready-pill { display: inline-block; padding: 1px 7px; border-radius: 9999px; background: #6e141a; color: #fbf4e4;
+      font-size: 9px; letter-spacing: .08em; line-height: 1.5; }
+    @keyframes readyGlow {
+      0%, 100% { box-shadow: 0 0 0 2px rgba(200,155,60,.45), 0 6px 18px rgba(200,155,60,.25), inset 0 1px 0 rgba(255,255,255,.9); }
+      50%      { box-shadow: 0 0 0 3px rgba(200,155,60,.75), 0 6px 22px rgba(200,155,60,.5), inset 0 1px 0 rgba(255,255,255,.9); }
+    }
+    @media (prefers-reduced-motion: reduce) { .match-ready { animation: none; } }
+
     /* Musica live: il player YouTube resta fuori vista (solo audio) oppure, se MUSIC_PLAYER_VISIBLE = true, è mostrato */
     .music-host-hidden { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden; opacity: .01; pointer-events: none; z-index: -1; }
     .music-host-hidden iframe { width: 200px; height: 200px; border: 0; }
@@ -2730,10 +2743,11 @@ function renderSlot(match, slotNo, r, m) {
 
 function renderMatchCard(match, r, m, label) {
   const interactive = isAdmin && !match.isBye && match.p1 && match.p2;
+  const ready = !match.isBye && !!match.p1 && !!match.p2 && !match.winner;   // da giocare
   return `
-    <div data-match data-r="${r}" data-m="${m}" class="parchment-card rounded-xl p-2.5 space-y-1.5 relative">
+    <div data-match data-r="${r}" data-m="${m}" class="parchment-card ${ready ? 'match-ready' : ''} rounded-xl p-2.5 space-y-1.5 relative">
       <div class="flex items-center justify-between text-[10px] font-heading uppercase tracking-wider text-umbrosia-goldDark px-1">
-        <span>${label}</span>
+        <span class="flex items-center gap-1.5">${label}${ready ? '<span class="match-ready-pill">To play</span>' : ''}</span>
         ${match.isBye ? '<span class="text-umbrosia-burgundy font-bold">Bye</span>'
           : (interactive ? '<span class="text-umbrosia-burgundy font-bold">Score · ♛<span class="hidden md:inline"> · drag</span></span>' : '')}
       </div>
