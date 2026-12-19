@@ -354,12 +354,12 @@
     <section id="view-bracket" class="parchment-panel rounded-2xl p-4 sm:p-8 overflow-x-auto">
       <div id="bracket-scroll-wrapper" class="min-w-[820px]">
         <!-- Intestazione Dinamica delle Colonne del Tabellone -->
-        <div id="bracket-headers" class="grid gap-6 mb-6 text-center border-b-2 border-umbrosia-goldDark/40 pb-3">
+        <div id="bracket-headers" class="grid gap-x-10 gap-y-6 mb-6 text-center border-b-2 border-umbrosia-goldDark/40 pb-3">
           <!-- Popolato dinamicamente via JavaScript -->
         </div>
 
         <!-- Struttura Grafica Dinamica del Tabellone -->
-        <div id="bracket-grid" class="grid gap-6 items-stretch min-h-[540px]">
+        <div id="bracket-grid" class="grid gap-x-10 gap-y-6 items-stretch min-h-[540px]">
           <!-- Popolato dinamicamente via JavaScript -->
         </div>
       </div>
@@ -2688,7 +2688,7 @@ function renderSlot(match, slotNo, r, m) {
       ? `onclick="openSeatPicker(${m},${slotNo})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSeatPicker(${m},${slotNo});}" role="button" tabindex="0" title="Choose which contender sits here"`
       : '';
     return `
-      <div ${dropAttrs} ${seatAttrs} class="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[#e6d3ab]/60 border border-dashed border-umbrosia-goldDark/40 italic text-sm ${canSeat ? 'cursor-pointer text-umbrosia-burgundy/80 hover:bg-[#f3e2b8] hover:border-umbrosia-burgundy/60' : 'text-umbrosia-ink/45'}">
+      <div data-slot-row="${slotNo}" ${dropAttrs} ${seatAttrs} class="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[#e6d3ab]/60 border border-dashed border-umbrosia-goldDark/40 italic text-sm ${canSeat ? 'cursor-pointer text-umbrosia-burgundy/80 hover:bg-[#f3e2b8] hover:border-umbrosia-burgundy/60' : 'text-umbrosia-ink/45'}">
         <div class="w-8 h-9 shield-crest bg-stone-400/30 shrink-0"></div>
         <span>${label}</span>
       </div>`;
@@ -2714,7 +2714,7 @@ function renderSlot(match, slotNo, r, m) {
   }
 
   return `
-    <div ${dropAttrs} class="flex items-center justify-between gap-x-2 gap-y-1.5 ${canPlay ? 'flex-wrap' : ''} px-3 py-2 rounded-lg transition border
+    <div data-slot-row="${slotNo}" ${dropAttrs} class="flex items-center justify-between gap-x-2 gap-y-1.5 ${canPlay ? 'flex-wrap' : ''} px-3 py-2 rounded-lg transition border
       ${isWinner ? 'bg-gradient-to-r from-[#f7e3a6] to-[#edd07c] border-umbrosia-burgundy ring-1 ring-umbrosia-burgundy font-bold' : 'bg-[#fbf4e4]/90 border-umbrosia-goldDark/50'}
       ${isElim ? 'opacity-50 grayscale' : ''}">
       <div ${dragAttrs} ${nameAttrs} class="flex items-center gap-2.5 min-w-0 flex-1 ${canPlay ? 'basis-[9rem]' : ''} ${canDrag ? 'cursor-grab select-none' : ''}">
@@ -2844,8 +2844,10 @@ function centerActivePill() {
   if (pills && act) pills.scrollLeft = act.offsetLeft - (pills.clientWidth - act.offsetWidth) / 2;
 }
 
-// Linee che uniscono ogni incontro a quello successivo. Il tratto di chi avanza è più spesso e in bordeaux,
-// come il contorno delle sue caselle. Si disegna sopra le posizioni reali delle schede (a zoom 1) e sta sotto di esse.
+// Linee del tabellone: i due concorrenti di uno scontro sono uniti da una parentesi sul lato destro della scheda,
+// e dal suo centro parte la linea verso il posto che chi si qualifica occuperà nello scontro successivo.
+// Il tratto di chi avanza è più spesso e in bordeaux, come il contorno delle sue caselle.
+// Le posizioni si misurano sulle schede reali (a zoom 1) e le linee stanno sotto le schede.
 function drawBracketLines() {
   const grid = document.getElementById('bracket-grid');
   if (!grid) return;
@@ -2855,19 +2857,31 @@ function drawBracketLines() {
   if (rounds.length < 2 || !grid.querySelector('[data-match]')) return;
   grid.style.position = 'relative';
   const g = grid.getBoundingClientRect();
-  const pos = (r, m) => {
-    const el = grid.querySelector(`[data-match][data-r="${r}"][data-m="${m}"]`);
-    if (!el) return null;
-    const b = el.getBoundingClientRect();
-    return { l: b.left - g.left, r: b.right - g.left, y: (b.top + b.bottom) / 2 - g.top };
-  };
+  const cardOf = (r, m) => grid.querySelector(`[data-match][data-r="${r}"][data-m="${m}"]`);
+  const rel = (el) => { const b = el.getBoundingClientRect(); return { l: b.left - g.left, r: b.right - g.left, y: (b.top + b.bottom) / 2 - g.top }; };
+  const rowY = (card, n) => { const row = card.querySelector(`[data-slot-row="${n}"]`); return row ? rel(row).y : rel(card).y; };
+  const f = (n) => n.toFixed(1);
   const thin = [], thick = [];
   for (let r = 0; r < rounds.length - 1; r++) {
     rounds[r].forEach((match, m) => {
-      const a = pos(r, m), t = pos(r + 1, m >> 1);
-      if (!a || !t || t.l <= a.r) return;
-      const xm = a.r + (t.l - a.r) / 2;
-      (match.winner ? thick : thin).push(`M${a.r.toFixed(1)} ${a.y.toFixed(1)}H${xm.toFixed(1)}V${t.y.toFixed(1)}H${t.l.toFixed(1)}`);
+      const card = cardOf(r, m), next = cardOf(r + 1, m >> 1);
+      if (!card || !next) return;
+      const c = rel(card), t = rel(next);
+      if (t.l <= c.r + 4) return;
+      const y1 = rowY(card, 1), y2 = rowY(card, 2);
+      const has1 = !!match.p1, has2 = !!match.p2;
+      const ys = (has1 && !has2) ? [y1] : (!has1 && has2) ? [y2] : [y1, y2];   // un bye ha un solo concorrente
+      const ymid = ys.reduce((a, v) => a + v, 0) / ys.length;
+      const xj = c.r + 9;                                   // dove si uniscono i due concorrenti
+      const ty = rowY(next, (m % 2) + 1);                   // il posto di chi avanza nello scontro successivo
+      const xm = xj + (t.l - xj) / 2;
+      const join = ys.map(y => `M${f(c.r)} ${f(y)}H${f(xj)}`).join('') + (ys.length > 1 ? `M${f(xj)} ${f(ys[0])}V${f(ys[1])}` : '');
+      const forward = `M${f(xj)} ${f(ymid)}H${f(xm)}V${f(ty)}H${f(t.l)}`;
+      thin.push(join + forward);
+      if (match.winner) {
+        const yw = match.winner === match.p1 ? y1 : y2;
+        thick.push(`M${f(c.r)} ${f(yw)}H${f(xj)}` + (ys.length > 1 ? `M${f(xj)} ${f(yw)}V${f(ymid)}` : '') + forward);
+      }
     });
   }
   const W = Math.ceil(g.width), H = Math.ceil(g.height);
@@ -3001,10 +3015,10 @@ function renderBracket() {
   if (mobileRoundSel !== null && mobileRoundSel > rounds.length) mobileRoundSel = null;
   bracketRenderedMobile = usePhoneRounds();
   syncViewToggle();
-  if (bracketRenderedMobile) { renderBracketMobile(b); fitBracket(); return; }
+  if (bracketRenderedMobile) { grid.style.gridTemplateRows = ''; renderBracketMobile(b); fitBracket(); return; }
   const totalCols = rounds.length + 1;
 
-  wrapper.style.minWidth = `${Math.max(820, totalCols * 265)}px`;
+  wrapper.style.minWidth = `${Math.max(820, totalCols * 285)}px`;
   headersEl.style.gridTemplateColumns = `repeat(${totalCols}, minmax(240px, 1fr))`;
   grid.style.gridTemplateColumns = `repeat(${totalCols}, minmax(240px, 1fr))`;
   grid.style.minHeight = `${Math.max(460, (rounds[0]?.length || 4) * 145)}px`;
@@ -3018,14 +3032,22 @@ function renderBracket() {
     <h3 class="font-heading text-lg font-extrabold text-umbrosia-ink">Podium</h3></div>`;
   headersEl.innerHTML = headers;
 
+  const n0 = rounds[0]?.length || 1;
+  grid.style.gridTemplateRows = `repeat(${n0}, minmax(min-content, 1fr))`;
   const roundsHtml = rounds.map((matches, rIdx) => {
     const isFinal = rIdx === rounds.length - 1;
-    let html = matches.map((m, mIdx) => renderMatchCard(m, rIdx, mIdx, isFinal ? 'Royal Finale' : `Joust ${mIdx + 1}`)).join('');
-    if (isFinal && b.third && !b.third.auto) html += renderMatchCard(b.third, -1, 0, 'Third Place Joust');
-    return `<div class="flex flex-col ${isFinal ? 'justify-center gap-8' : 'justify-around gap-4'}">${html}</div>`;
+    const span = Math.max(1, Math.round(n0 / matches.length));
+    if (isFinal) {
+      let html = matches.map((m, mIdx) => renderMatchCard(m, rIdx, mIdx, 'Royal Finale')).join('');
+      if (b.third && !b.third.auto) html += renderMatchCard(b.third, -1, 0, 'Third Place Joust');
+      return `<div style="grid-column:${rIdx + 1};grid-row:1 / span ${n0}" class="flex flex-col justify-center gap-8">${html}</div>`;
+    }
+    return matches.map((m, mIdx) =>
+      `<div style="grid-column:${rIdx + 1};grid-row:${mIdx * span + 1} / span ${span};align-self:center">${renderMatchCard(m, rIdx, mIdx, `Joust ${mIdx + 1}`)}</div>`
+    ).join('');
   }).join('');
 
-  const podiumHtml = renderPodiumColumn(b);
+  const podiumHtml = `<div style="grid-column:${rounds.length + 1};grid-row:1 / span ${n0};display:flex;flex-direction:column;justify-content:center">${renderPodiumColumn(b)}</div>`;
 
   grid.innerHTML = roundsHtml + podiumHtml;
   fitBracket();
