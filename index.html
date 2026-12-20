@@ -3309,6 +3309,10 @@ function logVideoHtml(url) {
     const mm = u.pathname.match(/\/(?:video\/)?(\d{6,12})(?:\/|$)/);
     if (mm) return frame(`https://player.vimeo.com/video/${mm[1]}`);
   }
+  if (host === 'streamable.com') {
+    const mm = u.pathname.match(/^\/(?:[eos]\/)?([a-z0-9]{4,10})\/?$/i);
+    if (mm) return frame(`https://streamable.com/e/${mm[1]}`);
+  }
   if (/\.(mp4|webm|ogv|ogg|mov|m4v)$/i.test(u.pathname)) {
     return `<video src="${url}" controls preload="metadata" playsinline class="block max-w-full max-h-80 rounded-lg border border-umbrosia-goldDark/60 my-1.5 bg-black"></video>`;
   }
