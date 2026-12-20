@@ -428,13 +428,15 @@
                 class="px-2.5 py-1 rounded border border-umbrosia-goldDark/70 bg-[#f3e2b8] text-umbrosia-burgundy text-[11px] font-heading hover:bg-umbrosia-burgundy hover:text-umbrosia-goldLight transition">Link</button>
               <button type="button" onclick="insertLogTag('img')" title="Insert an image: [IMG]address[/IMG]"
                 class="px-2.5 py-1 rounded border border-umbrosia-goldDark/70 bg-[#f3e2b8] text-umbrosia-burgundy text-[11px] font-heading hover:bg-umbrosia-burgundy hover:text-umbrosia-goldLight transition">Image</button>
+              <button type="button" onclick="insertLogTag('video')" title="Insert a video: [VIDEO]address[/VIDEO] (YouTube, Vimeo or an .mp4 / .webm file)"
+                class="px-2.5 py-1 rounded border border-umbrosia-goldDark/70 bg-[#f3e2b8] text-umbrosia-burgundy text-[11px] font-heading hover:bg-umbrosia-burgundy hover:text-umbrosia-goldLight transition">Video</button>
             </div>
           </div>
           <textarea id="log-text" rows="3" maxlength="2000"
             placeholder="e.g. Sir Aldric defeats Lady Isolde 3–1 and advances to the semifinals."
             onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();submitLogEntry();}else if((event.ctrlKey||event.metaKey)&&event.key.length===1&&'biu'.includes(event.key.toLowerCase())){event.preventDefault();insertLogTag(event.key.toLowerCase());}"
             class="w-full px-2.5 py-2 rounded bg-[#fffaf0] border border-umbrosia-goldDark/70 text-base text-umbrosia-ink focus:outline-none focus:border-umbrosia-burgundy"></textarea>
-          <p class="mt-1 text-[11px] text-umbrosia-ink/65 italic">Style: [B]bold[/B] &middot; [I]italic[/I] &middot; [U]underline[/U] &middot; [S]strikethrough[/S] (they can be combined) &middot; Links: [URL=https://example.com]text[/URL] &middot; Images: [IMG]https://example.com/pic.png[/IMG] &middot; An image can be a link: [URL=https://example.com][IMG]https://example.com/pic.png[/IMG][/URL]</p>
+          <p class="mt-1 text-[11px] text-umbrosia-ink/65 italic">Style: [B]bold[/B] &middot; [I]italic[/I] &middot; [U]underline[/U] &middot; [S]strikethrough[/S] (they can be combined) &middot; Links: [URL=https://example.com]text[/URL] &middot; Images: [IMG]https://example.com/pic.png[/IMG] &middot; An image can be a link: [URL=https://example.com][IMG]https://example.com/pic.png[/IMG][/URL] &middot; Videos: [VIDEO]https://youtu.be/VIDEO_ID[/VIDEO] (YouTube, Vimeo or a direct .mp4 / .webm file)</p>
         </div>
         <div class="flex justify-end gap-2">
           <button id="log-cancel-btn" onclick="cancelLogEdit()"
@@ -3285,8 +3287,37 @@ function safeLogUrl(u) {
   return url && !/[\[\]]/.test(url) ? url : '';
 }
 
+// Video del log: YouTube (youtube-nocookie) e Vimeo si incorporano con il loro player, un file .mp4/.webm con un lettore
+// nativo. Qualsiasi altro indirizzo resta testo normale: non si incorpora mai una pagina qualunque.
+function logVideoHtml(url) {
+  if (!url) return '';
+  let u;
+  try { u = new URL(url.replace(/&amp;/g, '&')); } catch (e) { return ''; }
+  const host = u.hostname.toLowerCase().replace(/^(www|m)\./, '');
+  const frame = (src) => `<span class="block my-1.5 max-w-xl"><iframe src="${src}" title="Video" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen class="w-full aspect-video rounded-lg border border-umbrosia-goldDark/60 bg-black"></iframe></span>`;
+  let id = '';
+  if (host === 'youtu.be') id = u.pathname.slice(1).split('/')[0];
+  else if (host === 'youtube.com' || host === 'youtube-nocookie.com' || host === 'music.youtube.com') {
+    if (u.pathname === '/watch') id = u.searchParams.get('v') || '';
+    else { const mm = u.pathname.match(/^\/(?:embed|shorts|live|v)\/([\w-]{11})/); if (mm) id = mm[1]; }
+  }
+  if (/^[\w-]{11}$/.test(id)) {
+    const st = (u.searchParams.get('t') || u.searchParams.get('start') || '').match(/^(\d{1,5})s?$/);
+    return frame(`https://www.youtube-nocookie.com/embed/${id}${st ? '?start=' + st[1] : ''}`);
+  }
+  if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+    const mm = u.pathname.match(/\/(?:video\/)?(\d{6,12})(?:\/|$)/);
+    if (mm) return frame(`https://player.vimeo.com/video/${mm[1]}`);
+  }
+  if (/\.(mp4|webm|ogv|ogg|mov|m4v)$/i.test(u.pathname)) {
+    return `<video src="${url}" controls preload="metadata" playsinline class="block max-w-full max-h-80 rounded-lg border border-umbrosia-goldDark/60 my-1.5 bg-black"></video>`;
+  }
+  return '';
+}
+
 function renderLogText(raw) {
   let t = escapeHtml(raw);
+  t = t.replace(/\[VIDEO\](\S+?)\[\/VIDEO\]/gi, (m, u) => logVideoHtml(safeLogUrl(u)) || m);
   t = t.replace(/\[IMG\](\S+?)\[\/IMG\]/gi, (m, u) => {
     const url = safeLogUrl(u);
     return url
@@ -3337,10 +3368,11 @@ window.insertLogTag = function (kind) {
     return;
   }
 
-  const ins = kind === 'url' ? `[URL=https://]${sel || 'Link text'}[/URL]` : `[IMG]https://[/IMG]`;
+  const ins = kind === 'url' ? `[URL=https://]${sel || 'Link text'}[/URL]` : kind === 'video' ? `[VIDEO]https://[/VIDEO]` : `[IMG]https://[/IMG]`;
   ta.setRangeText(ins, a, b, 'end');
   ta.focus();
-  ta.setSelectionRange(a + 5, a + 13); // evidenzia "https://" da sostituire
+  const off = kind === 'video' ? 7 : 5;
+  ta.setSelectionRange(a + off, a + off + 8); // evidenzia "https://" da sostituire
 };
 
 function renderLog() {
